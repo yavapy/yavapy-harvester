@@ -32,6 +32,12 @@ def project(get, name):
     return None if body is None else json.loads(body)
 
 
+def released(doc):
+    """Return the upload time of a project's latest release, or None when it has no files."""
+    uploads = [file["upload_time_iso_8601"] for file in doc.get("urls") or []]
+    return max(datetime.fromisoformat(upload) for upload in uploads) if uploads else None
+
+
 def release(doc, now):
     """Return a project's record when it passes the filter, else None.
 
@@ -42,18 +48,15 @@ def release(doc, now):
     classifiers = info.get("classifiers") or []
     if CONSOLE not in classifiers:
         return None
-    uploads = [file["upload_time_iso_8601"] for file in doc.get("urls") or []]
-    if not uploads:
-        return None
-    released = max(datetime.fromisoformat(upload) for upload in uploads)
-    if now - released > WINDOW:
+    latest = released(doc)
+    if latest is None or now - latest > WINDOW:
         return None
     return {
         "name": normalize(info["name"]),
         "summary": info.get("summary") or "",
         "classifiers": "; ".join(sorted(classifiers)),
         "version": info["version"],
-        "released_at": released.isoformat(timespec="seconds"),
+        "released_at": latest.isoformat(timespec="seconds"),
         "keywords": info.get("keywords") or "",
     }
 

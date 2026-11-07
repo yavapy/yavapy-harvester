@@ -4,14 +4,13 @@ import argparse
 import sys
 from importlib import metadata
 
-from yavapy_harvester import cli_backfill, cli_catchup, cli_update, cli_walkdown, shared
+from yavapy_harvester import cli_backfill, cli_catchup, cli_sync, cli_update, cli_walkdown, shared
 
 PROG = "yavapy-harvester"
 MONOCHROME = {"color": False} if sys.version_info >= (3, 14) else {}
 PATHS = """\
 paths:
-  DIR       the data directory holding the CSV and marks.json.
-  FILE      the backfill list, one project name per line.
+  DIR       the data directory holding the CSV, the index, and marks.json.
   NAME      the one project to check.
   Paths come right after COMMAND, then options in any order."""
 
@@ -70,9 +69,7 @@ def add_backfill(subparsers):
     backfill = subparsers.add_parser(
         "backfill", help=cli_backfill.HELP, usage=cli_backfill.USAGE, allow_abbrev=False
     )
-    paths = backfill.add_argument_group("paths")
-    paths.add_argument("dir", metavar="DIR", nargs="?")
-    paths.add_argument("file", metavar="FILE", nargs="?")
+    backfill.add_argument_group("paths").add_argument("dir", metavar="DIR", nargs="?")
     add_limit(backfill)
     return backfill
 
@@ -86,9 +83,18 @@ def add_update(subparsers):
     return update
 
 
+def add_sync(subparsers):
+    """Add the `sync` subparser and return it."""
+    sync = subparsers.add_parser("sync", help=cli_sync.HELP, usage=cli_sync.USAGE, allow_abbrev=False)
+    sync.add_argument_group("paths").add_argument("dir", metavar="DIR", nargs="?")
+    return sync
+
+
 def build_parser():
     """Return the top-level parser with every command's subparser."""
-    usage = "\n       ".join([cli_walkdown.USAGE, cli_catchup.USAGE, cli_backfill.USAGE, cli_update.USAGE, f"{PROG} version"])
+    usage = "\n       ".join(
+        [cli_sync.USAGE, cli_walkdown.USAGE, cli_catchup.USAGE, cli_backfill.USAGE, cli_update.USAGE, f"{PROG} version"]
+    )
     parser = argparse.ArgumentParser(
         prog=PROG,
         usage=usage,
@@ -104,6 +110,7 @@ def build_parser():
         help="print the installed version and exit",
     )
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
+    add_sync(subparsers)
     add_walkdown(subparsers)
     add_catchup(subparsers)
     add_backfill(subparsers)

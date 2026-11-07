@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-07
+
+- `sync` writes `index.csv`, one row per PyPI project above serial 32,000,000. It is
+  the only command that reads PyPI's index.
+- `walkdown`, `catchup`, and `backfill` work from `index.csv` and stamp every row
+  they look at, there and in `projects.csv`. `walkdown` and `catchup` no longer read
+  PyPI's index, so `sync` runs first.
+- `walkdown` goes down from the top of `index.csv` and stops at the first row already
+  looked at. `catchup` climbs it from its mark and jumps rows already looked at.
+- `backfill DIR` works down from the lowest candidate in `index.csv` and stops after
+  10 expired releases in a row. FILE and the backfill list are gone.
+- `update` stamps its look in `index.csv` too, keeps the serial the index holds, and
+  reports a project older than the index as `too old`.
+- A separate job, `python -m yavapy_harvester.fold DIR`, carries the rows of
+  `projects.csv` into `index.csv`.
+- The default `--limit` is 50, down from 200.
+
 ## [0.1.0] - 2026-11-05
 
 First release.

@@ -9,7 +9,7 @@ from yavapy_harvester.errors import ReadinessError
 
 USER_AGENT = "yavapy-harvester (+https://github.com/east-van-ai/yavapy-harvester)"
 TIMEOUT = 60
-DEFAULT_LIMIT = 200
+DEFAULT_LIMIT = 50
 
 
 def get(url, headers=None):

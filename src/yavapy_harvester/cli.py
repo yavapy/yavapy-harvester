@@ -10,8 +10,9 @@
 
 Yet Another Virtual Aggregator for PyPI. Builds a CSV directory of the
 Agent Skills that live beside published Python command-line tools. Reach for
-`walkdown` for the newest, `catchup` to climb from its mark, `backfill` to work
-through the past, and `update` to check one project again.
+`sync` to bring the index in step with PyPI, `walkdown` for the newest,
+`catchup` to climb from its mark, `backfill` to work down the past, and
+`update` to check one project again.
 
 Run a command with nothing after it for its own page.
 
@@ -20,8 +21,8 @@ piped input:
 
 exit codes:
     0:     success, and documentation
-    1:     yavapy-harvester's own error: a bad command line, a missing directory or
-           list, or a run that could not reach PyPI or GitHub
+    1:     yavapy-harvester's own error: a bad command line, a missing directory, or a
+           run that could not reach PyPI or GitHub
     2:     an unknown command, an unknown option, or a bad value
 """
 
@@ -32,6 +33,7 @@ from yavapy_harvester import (
     args,
     cli_backfill,
     cli_catchup,
+    cli_sync,
     cli_update,
     cli_walkdown,
     errors,
@@ -58,6 +60,12 @@ def command_page(module, add_command):
 
 
 COMMANDS = {
+    "sync": Command(
+        lambda: command_page(cli_sync, args.add_sync),
+        cli_sync.USAGE,
+        cli_sync.SLOTS,
+        lambda paths, parsed: cli_sync.run(*paths, parsed),
+    ),
     "walkdown": Command(
         lambda: command_page(cli_walkdown, args.add_walkdown),
         cli_walkdown.USAGE,

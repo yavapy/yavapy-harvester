@@ -1,9 +1,10 @@
 # YavaPy harvester command line
 
 ```text
+yavapy-harvester sync DIR
 yavapy-harvester walkdown DIR [--limit N]
 yavapy-harvester catchup DIR [--limit N]
-yavapy-harvester backfill DIR FILE [--limit N]
+yavapy-harvester backfill DIR [--limit N]
 yavapy-harvester update DIR NAME
 yavapy-harvester version
 ```
@@ -14,70 +15,110 @@ abbreviates.
 ## Bare words
 
 - `yavapy-harvester` alone prints the banner and the full help.
-- `yavapy-harvester walkdown`, `catchup`, `backfill`, and `update` alone print the
-  command's own page.
+- `yavapy-harvester sync`, `walkdown`, `catchup`, `backfill`, and `update` alone
+  print the command's own page.
 - `yavapy-harvester version` and `yavapy-harvester --version` print
   `yavapy-harvester` and the installed version on one line.
 
 Each exits 0.
 
+## sync
+
+Brings `index.csv` in DIR in step with PyPI's index, with one call and no lookups.
+
+- A project above serial 32,000,000 with no row gets one, holding its name and
+  serial alone. One at or under it gets none.
+- A row whose serial moved takes the new one, and its `checked_at` is emptied. Its
+  other cells stay.
+- A row with serial 0 stays as it is, and so does a name missing from the index.
+- It never reads `projects.csv`. A missing `index.csv` reads as empty.
+
+It writes only `index.csv`, and takes no `--limit`. It prints the new rows, the moved
+ones, and PyPI's current serial.
+
 ## walkdown
 
-Checks down from PyPI's current serial, newest first. It stops at the limit, or at
-the first name whose row already holds its serial or a newer one. It keeps no
-mark, so a run soon after another checks few names. A row with serial 0 means
-removed, and the run passes it with no call and no count toward the limit.
+Works down `index.csv` from the top, newest first, and reads no PyPI index. Run
+`sync` first, or the top of `index.csv` holds nothing new.
+
+- It looks at the rows with an empty `checked_at`, and stops at the limit or at
+  the first row already looked at. It keeps no mark, so a run straight after
+  another looks at nothing.
+- A row with serial 0 means removed, and the run passes it with no call and no
+  count toward the limit.
+- It stamps rows as `backfill` does, and the row keeps the serial `index.csv`
+  holds.
 
 ## catchup
 
-Checks what rose past the catchup mark, oldest first. A name whose row already
-holds its serial or a newer one is jumped, with no call and no count toward the
-limit, and so is a row with serial 0. A `marks.json` that is missing, empty, or
-`{}` means a first run, which sets the mark to PyPI's current serial and checks
-nothing.
+Climbs `index.csv` from the catchup mark, oldest first, and reads no PyPI index.
+Run `sync` first.
+
+- It looks at the rows above the mark with an empty `checked_at`. A row already
+  looked at, or with serial 0, is jumped, with no call and no count toward the
+  limit, and the mark passes it.
+- It stamps rows as `backfill` does, and the row keeps the serial `index.csv`
+  holds.
+- A run that reaches the top moves the mark to the top of `index.csv`.
+- `index.csv` and `marks.json` are written together, once, at the end of the run.
+- A `marks.json` that is missing, empty, or `{}` means a first run, which sets the
+  mark to the top of `index.csv` and looks at nothing. With no rows in
+  `index.csv`, it writes no mark.
 
 ## backfill
 
-Works through the names in FILE from the top, one name per line, and reads no
-index.
+Works down `index.csv` from the row below its lowest candidate, newest first, and
+reads no PyPI index. With no candidate in `index.csv`, it starts at the top.
 
-- Every name that already has a row comes off first, with no call, and does not
-  count toward the limit. Any other comes off once it is checked.
-- An empty FILE means the backfill is finished.
-- A missing FILE is an error. The run makes no call and writes nothing.
-- With `--limit 0`, the run clears the names with rows and checks nothing.
+- It looks at the rows with an empty `checked_at`. A row already looked at, or one
+  with serial 0, is passed with no call and no count toward the limit.
+- Every row it looks at is stamped in `index.csv`: a candidate with its whole row,
+  any other with `checked_at` and `released_at`.
+- The row keeps the serial `index.csv` holds.
+- The run stops after 10 projects in a row whose latest release is older than 365
+  days. A project inside the window resets the count, and one with no release
+  leaves it.
+- `index.csv` is written once, at the end of the run.
 
 ## update
 
-Checks NAME whatever its row's serial, and the row takes the serial PyPI reports.
+Checks NAME whatever its row's serial. A name in `index.csv` keeps the serial
+`index.csv` holds, and any other takes the one PyPI's JSON API reports.
 
-- A row with serial 0 means removed, and is refused with no call.
-- A project that is no longer a candidate loses its row.
+- A row with serial 0 in either file means removed, and is refused with no call.
+- A project that is no longer a candidate loses its row in `projects.csv`.
+- The look is stamped in `index.csv` as in `backfill`. A name with no row there
+  gets one, unless its serial is older than the oldest row, and then the line
+  says `too old`. One newer than the top is added.
 - A failed lookup writes nothing.
 
 It takes no `--limit`.
 
 ## All commands
 
-Each records every candidate in `projects.csv` in DIR, whether or not its
-repository holds a `SKILL.md`. DIR must exist. A missing CSV reads as empty.
+Each but `sync` records every candidate in `projects.csv` in DIR, whether or not
+its repository holds a `SKILL.md`. DIR must exist. A missing CSV reads as empty.
 
-`--limit N` checks at most N projects, on all but `update`. The default is 200.
+`--limit N` checks at most N projects, on all but `sync` and `update`. The default
+is 50.
 
 `GITHUB_TOKEN`, when set, authenticates the GitHub calls. Without it, GitHub
 allows 60 an hour.
 
 Each prints one line: the projects checked, the candidates among them, the
 candidates with a skill, and where the run got to. `update` prints the version and
-the skill files found, or that the project is not a candidate. The line is worded
-to serve as the data commit's title, and a failed run prints nothing, so git aborts:
+the skill files found, that the project is not a candidate, or that it is too
+old, and `sync` its new and moved rows. The line is worded to serve as the data
+commit's title, and a failed run prints nothing, so git aborts:
 
 ```text
+chore: sync 1204 new, 87 moved, top 43317471
 chore: walkdown 40 projects, 1 candidates, 0 with skills, down to 43085133
 chore: catchup 5 projects, 0 candidates, 0 with skills, mark 43027309
-chore: backfill 5 projects, 1 candidates, 1 with skills, 336406 names left
+chore: backfill 5 projects, 1 candidates, 1 with skills, down to 42987415
 chore: update abx-dl to 1.13.317, 1 with skills
 chore: update some-project, not a candidate
+chore: update old-project, too old
 ```
 
 ## Files
@@ -85,9 +126,10 @@ chore: update some-project, not a candidate
 The CSV has one row per candidate, sorted by name. Its columns are listed in
 the data repository's README, at <https://github.com/east-van-ai/yavapy-data>.
 
-`marks.json` holds the `catchup` serial.
+`index.csv` has one row per project above the floor, sorted by serial, newest
+first, with the CSV's columns.
 
-FILE holds one project name per line.
+`marks.json` holds the `catchup` serial.
 
 ## Exit codes
 
@@ -97,12 +139,12 @@ FILE holds one project name per line.
 | 1 | yavapy-harvester's own error, listed below |
 | 2 | an unknown command, an unknown option, or a bad value |
 
-Code 1 covers a bad command line, a missing directory or list, a removed row given to
+Code 1 covers a bad command line, a missing directory, a removed row given to
 `update`, and a run that could not reach PyPI or GitHub.
 
 A grammar error prints the command's usage line. A run that stops partway
-names where it stopped. Its mark or its list is saved, so the next run picks up
-there.
+names where it stopped. Its `index.csv`, and `catchup`'s mark, are saved, so the
+next run picks up there.
 
 ## Use of AI
 

@@ -13,12 +13,6 @@ def read_index(get):
         raise errors.ReadinessError(f"could not read the PyPI index: {failure}") from failure
 
 
-def matches(rows, name, serial):
-    """Return whether `name` already has a row holding `serial` or a newer one."""
-    row = rows.get(pypi.normalize(name))
-    return row is not None and row["serial"] >= serial
-
-
 def removed(rows, name):
     """Return whether `name` has a row with serial 0, meaning removed."""
     row = rows.get(pypi.normalize(name))
@@ -34,8 +28,36 @@ def record(directory, rows, row, name):
         data.write_rows(directory, rows)
 
 
+def visit(directory, rows, index, entry, get, token, now):
+    """Look up an index row's project, record it in the CSV, and stamp the row in `index`.
+
+    A candidate's whole row replaces the entry. Any other gets `checked_at`, and
+    `released_at` when PyPI has one. The row keeps the index's serial. The index
+    itself is not written. Returns (latest release's upload time, candidate row),
+    either None when missing.
+    """
+    name = entry["name"]
+    released, _, row = look(get, name, entry["serial"], token, now)
+    record(directory, rows, row, name)
+    if row is not None:
+        index[name] = row
+    else:
+        entry["checked_at"] = now.isoformat(timespec="seconds")
+        if released is not None:
+            entry["released_at"] = released.isoformat(timespec="seconds")
+    return released, row
+
+
 def check(get, name, serial, token, now):
-    """Return a candidate's row, or None when the project is not a candidate.
+    """Return a candidate's row, or None when the project is not a candidate."""
+    return look(get, name, serial, token, now)[2]
+
+
+def look(get, name, serial, token, now):
+    """Return the latest release's upload time, PyPI's serial, and the candidate's row.
+
+    Each is None when missing: all three on a 404, the row for a project that is
+    not a candidate.
 
     Only a GitHub repository is checked, at the tag of the released version:
     `v{version}`, then `{version}`. Another host, or no matching tag, leaves
@@ -45,10 +67,11 @@ def check(get, name, serial, token, now):
     """
     doc = pypi.project(get, name)
     if doc is None:
-        return None
+        return None, None, None
+    released = pypi.released(doc)
     project = pypi.release(doc, now)
     if project is None:
-        return None
+        return released, doc["last_serial"], None
     repo_url = pypi.repo_url(doc)
     tag = paths = topics = spdx_id = None
     if repo_url and repo_url.startswith("https://github.com/"):
@@ -58,7 +81,7 @@ def check(get, name, serial, token, now):
             if paths is not None:
                 tag = ref
                 break
-    return project | {
+    return released, doc["last_serial"], project | {
         "serial": doc["last_serial"] if serial is None else serial,
         "checked_at": now.isoformat(timespec="seconds"),
         "repo_url": repo_url,

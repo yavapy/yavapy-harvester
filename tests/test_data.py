@@ -50,16 +50,6 @@ def test_marks_round_trip_and_leave_no_partial(tmp_path):
     assert sorted(path.name for path in tmp_path.iterdir()) == [data.MARKS]
 
 
-def test_names_round_trip_and_leave_no_partial(tmp_path):
-    """Names come back in order, an empty list is an empty file, and only the file remains."""
-    path = tmp_path / "list.txt"
-    data.write_names(path, ["b", "a"])
-    assert data.read_names(path) == ["b", "a"]
-    data.write_names(path, [])
-    assert path.read_text() == ""
-    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["list.txt"]
-
-
 def test_old_forward_key_reads_as_catchup(tmp_path):
     """A marks.json from before the rename keeps its value."""
     (tmp_path / data.MARKS).write_text('{"forward": 9}\n')

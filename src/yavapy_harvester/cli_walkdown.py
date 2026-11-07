@@ -3,14 +3,16 @@
 
 https://github.com/east-van-ai/yavapy-harvester
 
-Check down from PyPI's current serial, and record each candidate in a CSV in
+Work down index.csv in DIR from the top, and record each candidate in a CSV in
 DIR, whether or not its repository holds a SKILL.md.
 
-The run takes the newest projects first. It stops at --limit, or at the first
-name whose row already holds its serial or a newer one. It keeps no mark, since
-the CSV is its stop sign. So a run soon after another checks few names, and what
-it did not reach waits for catchup, or for the project's next release. A row with
-serial 0 means removed, and the run passes it with no call and no count.
+The run looks at the rows with an empty checked_at, newest first, and stops at
+--limit, or at the first row already looked at. It reads no PyPI index, so run
+sync first: without it, the top of index.csv holds nothing new. A row with
+serial 0 means removed, and the run passes it with no call and no count. Every
+row it looks at is stamped in index.csv: a candidate with its whole row, any
+other with checked_at and released_at. It keeps no mark, since index.csv is its
+stop sign.
 
 A candidate has the Environment :: Console classifier and a release in the
 last 365 days. Its row records the version, the summary, the classifiers,
@@ -37,47 +39,51 @@ from datetime import UTC, datetime
 
 from yavapy_harvester import data, errors, harvest, shared
 
-HELP = "check down from PyPI's current serial, newest first"
+HELP = "work down the index from the top, newest first"
 USAGE = "yavapy-harvester walkdown DIR [--limit N]"
 SLOTS = ("DIR",)
 
 
-def walkdown(directory, get, limit=200, token=None, now=None):
-    """Check down from PyPI's current serial and record the candidates.
+def walkdown(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
+    """Look at up to `limit` rows from the top of the index and record the candidates.
 
-    The run stops at `limit` lookups, or at the first name whose row already
-    holds its serial or a newer one. A removed row is passed, with no lookup and
-    no count. It keeps no mark, since the CSV is its stop sign. Returns (checked,
-    candidates, with skills, lowest serial reached).
+    The run stops at the first row already looked at. A removed row is passed,
+    with no lookup and no count. The index is written once, at the end, or when a
+    lookup fails. Returns (checked, candidates, with skills, lowest serial reached).
     """
     now = now or datetime.now(UTC)
-    reached, projects = harvest.read_index(get)
+    index = data.read_rows(directory, data.INDEX)
     rows = data.read_rows(directory)
+    order = sorted(index.values(), key=lambda row: (-row["serial"], row["name"]))
+    reached = order[0]["serial"] if order else 0
 
     checked = candidates = with_skills = 0
-    for project_serial, name in sorted(projects, reverse=True):
-        if harvest.removed(rows, name):
-            continue
-        if checked >= limit or harvest.matches(rows, name, project_serial):
-            break
-        try:
-            row = harvest.check(get, name, project_serial, token, now)
-        except (urllib.error.URLError, TimeoutError) as failure:
-            raise errors.RuntimeFailure(
-                f"stopped at {name} after {checked} projects; their rows are saved: {failure}"
-            ) from failure
-        harvest.record(directory, rows, row, name)
-        checked += 1
-        reached = project_serial
-        if row is not None:
-            candidates += 1
-            with_skills += bool(row["skill_count"])
+    try:
+        for entry in order:
+            if entry["serial"] == 0:
+                continue
+            if checked >= limit or entry["checked_at"]:
+                break
+            try:
+                _, row = harvest.visit(directory, rows, index, entry, get, token, now)
+            except (urllib.error.URLError, TimeoutError) as failure:
+                raise errors.RuntimeFailure(
+                    f"stopped at {entry['name']} after {checked} projects; the index is saved: {failure}"
+                ) from failure
+            checked += 1
+            reached = entry["serial"]
+            if row is not None:
+                candidates += 1
+                with_skills += bool(row["skill_count"])
+    finally:
+        if checked:
+            data.write_index(directory, index)
 
     return checked, candidates, with_skills, reached
 
 
 def run(path, parsed):
-    """Check down from the top into the data directory at `path` and print a one-line summary."""
+    """Work down the index in the data directory at `path` and print a one-line summary."""
     shared.require_directory(path)
     checked, candidates, with_skills, reached = walkdown(path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN"))
     print(f"chore: walkdown {checked} projects, {candidates} candidates, {with_skills} with skills, down to {reached}")

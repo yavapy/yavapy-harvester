@@ -2,7 +2,7 @@
 
 The harvest behind YavaPy, Yet Another Virtual Aggregator for PyPI. It finds
 the Agent Skills that live beside published Python command-line tools, and
-records them in one CSV file.
+records them in a CSV file, beside an index of every recent PyPI project.
 
 Some PyPI projects keep a `SKILL.md` in their source repository. It teaches an
 agent how to drive the tool: which command, when, and why. An agent could use
@@ -35,19 +35,23 @@ git clone https://github.com/east-van-ai/yavapy-data ~/yavapy-data
 From `~/yavapy-harvester`:
 
 ```bash
-uv run yavapy-harvester walkdown ~/yavapy-data --limit 200
-uv run yavapy-harvester catchup ~/yavapy-data --limit 200
-uv run yavapy-harvester backfill ~/yavapy-data names.txt --limit 200
+uv run yavapy-harvester sync ~/yavapy-data
+uv run yavapy-harvester walkdown ~/yavapy-data --limit 50
+uv run yavapy-harvester catchup ~/yavapy-data --limit 50
+uv run yavapy-harvester backfill ~/yavapy-data --limit 50
 uv run yavapy-harvester update ~/yavapy-data some-project
 ```
 
-The first path is the data checkout. A run rewrites the CSV in
-place. Commit the result to keep the history. Each command prints one line,
+The first path is the data checkout. A run rewrites its CSV files in place.
+Commit the result to keep the history. Each command prints one line,
 written to be the commit's title:
 
 ```bash
 git commit -am "$(uv run --project ~/yavapy-harvester yavapy-harvester walkdown . --limit 50)"
 ```
+
+`sync` brings the index in step with PyPI, with no lookups. It runs first,
+since the others work from the index.
 
 `walkdown` looks at what is newest. It starts at PyPI's latest change and goes
 down, stopping at the first project it has already recorded.
@@ -55,9 +59,9 @@ down, stopping at the first project it has already recorded.
 `catchup` climbs from where it last stopped, oldest first, and moves its mark in
 `marks.json`. A project already recorded is jumped.
 
-`backfill` works through the past. It takes a file of project names, one per
-line, newest first, and each name comes off when it is done. So the file's line
-count is the work left, and an empty file means the backfill is finished.
+`backfill` works down the past. It starts below the oldest project recorded and
+goes down, newest first, marking each project it looks at. It stops where
+releases are too old to count.
 
 `update` checks one project again, by name, even with no new release.
 

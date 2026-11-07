@@ -7,8 +7,10 @@ from yavapy_harvester import (
     cli,
     cli_backfill,
     cli_catchup,
+    cli_sync,
     cli_update,
     cli_walkdown,
+    data,
     shared,
 )
 
@@ -28,15 +30,17 @@ def test_bare_tool_prints_the_banner_and_help(capsys):
     code, out, _ = run([], capsys)
     assert code == cli.EXIT_OK
     assert "        YavaPy harvester\n" in out
-    assert "usage: yavapy-harvester walkdown DIR" in out
+    assert "usage: yavapy-harvester sync DIR" in out
+    assert "yavapy-harvester walkdown DIR" in out
     assert "yavapy-harvester catchup DIR" in out
-    assert "yavapy-harvester backfill DIR FILE" in out
+    assert "yavapy-harvester backfill DIR" in out
     assert "yavapy-harvester update DIR NAME" in out
 
 
 @pytest.mark.parametrize(
     ("word", "module", "add"),
     [
+        ("sync", cli_sync, args.add_sync),
         ("walkdown", cli_walkdown, args.add_walkdown),
         ("catchup", cli_catchup, args.add_catchup),
         ("backfill", cli_backfill, args.add_backfill),
@@ -53,7 +57,13 @@ def test_bare_command_prints_its_page(word, module, add, capsys):
 
 @pytest.mark.parametrize(
     ("word", "module"),
-    [("walkdown", cli_walkdown), ("catchup", cli_catchup), ("backfill", cli_backfill), ("update", cli_update)],
+    [
+        ("sync", cli_sync),
+        ("walkdown", cli_walkdown),
+        ("catchup", cli_catchup),
+        ("backfill", cli_backfill),
+        ("update", cli_update),
+    ],
 )
 def test_command_help_starts_with_its_usage(word, module, capsys):
     """`--help` on a command opens on its own usage line."""
@@ -67,19 +77,12 @@ def test_version_both_spellings(capsys):
     assert run(["version"], capsys)[1] == run(["--version"], capsys)[1] == f"{args.version_line()}\n"
 
 
-@pytest.mark.parametrize(("word", "module"), [("walkdown", cli_walkdown), ("catchup", cli_catchup)])
+@pytest.mark.parametrize(("word", "module"), [("walkdown", cli_walkdown), ("catchup", cli_catchup), ("backfill", cli_backfill)])
 def test_a_flag_and_no_dir_is_a_usage_error(word, module, capsys):
     """A flag with no DIR names the slot and prints the usage."""
     code, _, err = run([word, "--limit", "5"], capsys)
     assert code == cli.EXIT_ERROR
     assert err == f"yavapy-harvester: {word} needs DIR\nUsage: {module.USAGE}\n"
-
-
-def test_backfill_with_dir_alone_is_a_usage_error(tmp_path, capsys):
-    """`backfill` names both of its slots."""
-    code, _, err = run(["backfill", str(tmp_path)], capsys)
-    assert code == cli.EXIT_ERROR
-    assert err == f"yavapy-harvester: backfill needs both DIR and FILE\nUsage: {cli_backfill.USAGE}\n"
 
 
 def test_update_with_dir_alone_is_a_usage_error(tmp_path, capsys):
@@ -102,12 +105,17 @@ def test_update_takes_no_limit(tmp_path, capsys):
     assert run(["update", str(tmp_path), "N", "--limit", "5"], capsys)[0] == cli.EXIT_ARGPARSE
 
 
-def test_file_after_a_flag_is_not_read_as_file(tmp_path, capsys, monkeypatch):
-    """FILE must come ahead of the flags, however argparse would back-fill it."""
-    monkeypatch.setattr(cli_backfill, "run", lambda *a: pytest.fail("run started"))
-    code, _, err = run(["backfill", str(tmp_path), "--limit", "5", "list.txt"], capsys)
+def test_sync_stray_past_dir_is_refused(capsys, monkeypatch):
+    """A word past DIR is a stray."""
+    monkeypatch.setattr(cli_sync, "run", lambda *a: pytest.fail("run started"))
+    code, _, err = run(["sync", "D", "stray"], capsys)
     assert code == cli.EXIT_ERROR
-    assert err.startswith("yavapy-harvester: backfill needs both DIR and FILE")
+    assert err == f"yavapy-harvester: sync takes nothing after DIR: 'stray'\nUsage: {cli_sync.USAGE}\n"
+
+
+def test_sync_takes_no_limit(tmp_path, capsys):
+    """One call is its own cap, so --limit is an unknown option."""
+    assert run(["sync", str(tmp_path), "--limit", "5"], capsys)[0] == cli.EXIT_ARGPARSE
 
 
 @pytest.mark.parametrize(
@@ -115,7 +123,7 @@ def test_file_after_a_flag_is_not_read_as_file(tmp_path, capsys, monkeypatch):
     [
         (["walkdown", "D"], cli_walkdown, "DIR"),
         (["catchup", "D"], cli_catchup, "DIR"),
-        (["backfill", "D", "F"], cli_backfill, "FILE"),
+        (["backfill", "D"], cli_backfill, "DIR"),
     ],
 )
 def test_stray_past_the_slots_and_after_the_limit_is_refused(words, module, last, capsys, monkeypatch):
@@ -152,6 +160,7 @@ def test_no_colour(monkeypatch, capsys):
     """Help prints no escape codes, even when colour is forced."""
     monkeypatch.setenv("FORCE_COLOR", "1")
     assert "\x1b[" not in run([], capsys)[1]
+    assert "\x1b[" not in run(["sync"], capsys)[1]
     assert "\x1b[" not in run(["walkdown"], capsys)[1]
     assert "\x1b[" not in run(["catchup"], capsys)[1]
     assert "\x1b[" not in run(["backfill"], capsys)[1]
@@ -165,56 +174,41 @@ def test_old_command_words_are_unknown(word, capsys):
     assert code == cli.EXIT_ARGPARSE
 
 
-def test_backfill_file_in_a_missing_directory(tmp_path, capsys):
-    """A FILE with nowhere to live is a readiness error, no usage line."""
-    file = tmp_path / "nowhere" / "list.txt"
-    code, _, err = run(["backfill", str(tmp_path), str(file)], capsys)
-    assert code == cli.EXIT_ERROR
-    assert err == f"yavapy-harvester: no list at {file}\n"
-
-
-def test_backfill_missing_file_stops_with_no_call(tmp_path, capsys, monkeypatch):
-    """A mistyped FILE is a readiness error: no index read, and no new list."""
-    monkeypatch.setattr(shared, "get", lambda url, headers=None: pytest.fail("called PyPI"))
-    file = tmp_path / "typo.txt"
-    code, out, err = run(["backfill", str(tmp_path), str(file)], capsys)
-    assert code == cli.EXIT_ERROR
-    assert (out, err) == ("", f"yavapy-harvester: no list at {file}\n")
-    assert not file.exists()
-
-
-def test_backfill_summary_ends_on_the_names_left(tmp_path, capsys):
-    """An empty list makes no call, and the last line reports it."""
-    file = tmp_path / "list.txt"
-    file.write_text("")
-    code, out, _ = run(["backfill", str(tmp_path), str(file)], capsys)
-    assert code == cli.EXIT_OK
-    assert out == "chore: backfill 0 projects, 0 candidates, 0 with skills, 0 names left\n"
-
-
 def test_catchup_summary_ends_on_the_mark(tmp_path, capsys, monkeypatch):
-    """A first catchup run checks nothing, and the last line reports the mark."""
-    index = b'{"meta": {"_last-serial": 100}, "projects": []}'
-    monkeypatch.setattr(shared, "get", lambda url, headers=None: index)
+    """A first catchup run checks nothing, makes no call, and the last line reports the mark."""
+    data.write_index(tmp_path, {"a": {column: None for column in data.COLUMNS} | {"name": "a", "serial": 100}})
+    monkeypatch.setattr(shared, "get", lambda url, headers=None: pytest.fail(f"called {url}"))
     code, out, _ = run(["catchup", str(tmp_path)], capsys)
     assert code == cli.EXIT_OK
     assert out == "chore: catchup 0 projects, 0 candidates, 0 with skills, mark 100\n"
 
 
 def test_walkdown_summary_ends_on_how_far_it_got(tmp_path, capsys, monkeypatch):
-    """An empty index checks nothing, and the last line reports the current serial."""
-    index = b'{"meta": {"_last-serial": 100}, "projects": []}'
-    monkeypatch.setattr(shared, "get", lambda url, headers=None: index)
+    """An empty index checks nothing, makes no call, and the last line reports serial 0."""
+    monkeypatch.setattr(shared, "get", lambda url, headers=None: pytest.fail(f"called {url}"))
     code, out, _ = run(["walkdown", str(tmp_path)], capsys)
     assert code == cli.EXIT_OK
-    assert out == "chore: walkdown 0 projects, 0 candidates, 0 with skills, down to 100\n"
+    assert out == "chore: walkdown 0 projects, 0 candidates, 0 with skills, down to 0\n"
+
+
+def test_backfill_summary_ends_on_how_far_it_got(tmp_path, capsys, monkeypatch):
+    """An empty index checks nothing, makes no call, and the last line reports serial 0."""
+    monkeypatch.setattr(shared, "get", lambda url, headers=None: pytest.fail(f"called {url}"))
+    code, out, _ = run(["backfill", str(tmp_path)], capsys)
+    assert code == cli.EXIT_OK
+    assert out == "chore: backfill 0 projects, 0 candidates, 0 with skills, down to 0\n"
 
 
 def test_longest_realistic_title_is_under_100_characters(tmp_path, capsys):
-    """A full list and large counts still fit the house limit on a commit title."""
-    file = tmp_path / "list.txt"
-    file.write_text("")
-    _, out, _ = run(["backfill", str(tmp_path), str(file)], capsys)
+    """Large counts and a large serial still fit the house limit on a commit title."""
+    _, out, _ = run(["backfill", str(tmp_path)], capsys)
     longest = out.strip().replace("0 projects", "9999 projects").replace("0 candidates", "9999 candidates")
-    longest = longest.replace("0 with skills", "9999 with skills").replace("0 names left", "9999999 names left")
+    longest = longest.replace("0 with skills", "9999 with skills").replace("down to 0", "down to 99999999")
     assert len(longest) < 100
+
+
+@pytest.mark.parametrize("word", ["walkdown", "catchup", "backfill"])
+def test_the_default_limit_is_50(word, capsys):
+    """A run nobody sized stays small, and the help says so."""
+    assert args.build_parser().parse_args([word, "D"]).limit == 50
+    assert "(default: 50)" in run([word, "--help"], capsys)[1]

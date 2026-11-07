@@ -1,4 +1,4 @@
-"""The files: one row per candidate in the CSV, the mark in marks.json, and the backfill list."""
+"""The files: one row per candidate in the CSV, the index, and the mark in marks.json."""
 
 import csv
 import json
@@ -23,6 +23,7 @@ COLUMNS = (
 )
 INTEGERS = {"serial", "skill_count"}
 PROJECTS = "projects.csv"
+INDEX = "index.csv"
 MARKS = "marks.json"
 
 
@@ -33,25 +34,34 @@ def parse(row):
     }
 
 
-def read_rows(directory):
-    """Return the rows of the CSV keyed by name, or {} when it is missing."""
-    path = Path(directory) / PROJECTS
+def read_rows(directory, filename=PROJECTS):
+    """Return the rows of the CSV `filename` keyed by name, or {} when it is missing."""
+    path = Path(directory) / filename
     if not path.exists():
         return {}
     with path.open(newline="", encoding="utf-8") as file:
         return {row["name"]: parse(row) for row in csv.DictReader(file)}
 
 
-def write_rows(directory, rows):
-    """Write `rows`, a {name: row} map, to the CSV, sorted by name."""
-    path = Path(directory) / PROJECTS
+def write_csv(path, rows):
+    """Write `rows`, a list of row dicts in order, to `path`, replacing the file in one step."""
     partial = path.with_suffix(".csv.partial")
     with partial.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, COLUMNS, lineterminator="\n")
         writer.writeheader()
-        for name in sorted(rows):
-            writer.writerow({key: "" if value is None else value for key, value in rows[name].items()})
+        for row in rows:
+            writer.writerow({key: "" if value is None else value for key, value in row.items()})
     os.replace(partial, path)
+
+
+def write_rows(directory, rows):
+    """Write `rows`, a {name: row} map, to the CSV, sorted by name."""
+    write_csv(Path(directory) / PROJECTS, [rows[name] for name in sorted(rows)])
+
+
+def write_index(directory, rows):
+    """Write `rows`, a {name: row} map, to the index, newest serial first, then by name."""
+    write_csv(Path(directory) / INDEX, sorted(rows.values(), key=lambda row: (-row["serial"], row["name"])))
 
 
 def read_marks(directory):
@@ -75,15 +85,3 @@ def write_marks(directory, marks):
     partial.write_text(json.dumps(marks, indent=2, sort_keys=True) + "\n")
     os.replace(partial, path)
 
-
-def read_names(path):
-    """Return the backfill list at `path`, one name per line."""
-    return Path(path).read_text(encoding="utf-8").splitlines()
-
-
-def write_names(path, names):
-    """Write the backfill list to `path`, replacing the file in one step."""
-    path = Path(path)
-    partial = path.with_name(f"{path.name}.partial")
-    partial.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
-    os.replace(partial, path)

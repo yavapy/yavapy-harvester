@@ -73,12 +73,16 @@ is still there. The check date says when.
 The table is a CSV, sorted by name, in its own public repository. Each
 harvest's diff reads line by line, so the data's history is readable. Anyone
 can use the file as is. The harvester writes it, and the search page reads it.
-This repository holds no data. The backfill list stays out of the data
-repository because it is a to-do list, not data.
+This repository holds no data.
+
+Beside it, `index.csv` lists every project above a floor, sorted by serial,
+newest first, with the same columns. It is the harvest's working list: a row
+with an empty `checked_at` is waiting for a look. Every command writes both
+files, so a look is never lost, candidate or not.
 
 The catchup mark sits beside the CSV in a small JSON file. It cannot come from
-the table: a run that finds no candidate would leave it where it was, and the
-next run would check the same projects again.
+the stamps in `index.csv`: a row stamped by `update` sits above rows nobody has
+looked at, and would read as progress that never happened.
 
 ## Harvest
 
@@ -93,37 +97,38 @@ The three directions are three command words, so the command line always names
 the one it runs. A flag would leave one of them an unnamed default.
 
 PyPI changes faster than a capped run reads, and newer finds matter more. So
-`walkdown` starts at the top and goes down, newest first. It keeps no mark, because
-the table is its stop sign: a row holding the project's serial means a run has
-been here. A new release raises the serial, so the project is checked again.
+`walkdown` starts at the top of `index.csv` and goes down, newest first. It keeps no
+mark, because the index is its stop sign: a row with a `checked_at` means a run
+has been here. Every look is stamped, so a project that is not a candidate stops
+the run as well as one that is. When a serial moves, `sync` empties the row's
+`checked_at`, so the project is checked again. `sync` is the only reader of PyPI's
+index, so walkdown runs after it.
 
-`catchup` climbs from its one mark, oldest first, and jumps a name whose row
-already holds that serial. Each project is written together with the mark it
-moves, so a stopped run resumes where it stopped.
+`catchup` climbs `index.csv` from its one mark, oldest first, and jumps a row
+already looked at. The mark is saved with the index once a run, since a 12 MB
+rewrite per project would cost more than a stopped run repeating its lookups.
 
-The two leave holes. When more changes than a run's limit arrive between runs,
-`walkdown` never reaches what lies under them. Those wait for `catchup`, or for the
-project's next release. Useful, not complete, allows that. `catchup` can repeat
-lookups if it climbs into ground `walkdown` covered, since a name that did not
-qualify leaves no row. That is accepted, so it has no ceiling.
+`walkdown` leaves holes. When more changes than a run's limit arrive between
+runs, it never reaches what lies under them, and a stamped row in the middle
+stops it early. Useful, not complete, allows that. `catchup` climbs through that
+ground from below. Every look is stamped, so it never repeats what `walkdown`
+covered. It has no ceiling.
 
-A backfill run works through a list of names, because a name stays put and a
-serial moves. A run first clears every name already in the table, with no lookup,
-which a serial could not say. Any other comes off after its row is written, so a stop
-between the two repeats one lookup and never loses a name. The list's line count
-is the work left, and it only falls.
+A backfill run works down `index.csv`, which holds every project above a floor.
+Everything above its lowest candidate is ground `walkdown` and `catchup` cover, so
+the run starts there and goes down, newest first, because newer finds matter more.
+The rows with an empty `checked_at` are the work, and every row looked at is
+stamped, so backfill keeps no mark and no list.
 
 A serial doubles as a rough date. Serial 32007461, a release of the project Xul,
 dates to October 25, 2025. So a project below that floor has not released since,
-and the index alone rules it out. The list holds the names above the floor, newest
-first, because newer finds matter more. It needs no serials and no index.
+and the index alone rules it out. The same holds as time moves on: a release
+bumps the serial, so the line where releases expire rises every day. But a serial
+can also move with no release, so one old release proves nothing. A backfill run
+stops after ten in a row, a stretch that stray serials do not make.
 
-The list is a working file, and git's `--skip-worktree` keeps a run's edits out of
-`git status`. A missing list is an error, because building one would let a mistyped
-path read the whole index and start over.
-
-`update` rechecks one name on demand. The other commands skip a row whose serial
-matches, so a project with no new release is otherwise never read again. It takes
+`update` rechecks one name on demand. The other commands skip a row already
+looked at, so a project with no new release is otherwise never read again. It takes
 a name, not a list, because a shell loop already makes a list, and one name needs
 no cap.
 
@@ -178,8 +183,6 @@ data.
   it needs a Google account and a key.
 - **Every name in the CSV, with empty cells.** A row means a candidate, and most
   names are not one.
-- **A floor on the serial walk, with no list.** It downloads the index on every
-  run, and it cannot skip what `catchup` already checked.
 - **Marks for `walkdown`, closing a gap from both ends.** It leaves no holes, for
   two more numbers and a meeting point to get right.
 - **PyPI's XML-RPC changelog.** PyPI plans to deprecate it.
