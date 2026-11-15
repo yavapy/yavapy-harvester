@@ -1,6 +1,6 @@
 [project]
 name = "yavapy-harvester"
-version = "0.1.1"
+version = "0.1.2"
 description = "Records which published Python CLIs carry an Agent Skill"
 readme = "README.md"
 authors = [

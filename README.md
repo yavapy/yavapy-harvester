@@ -39,6 +39,7 @@ uv run yavapy-harvester sync ~/yavapy-data
 uv run yavapy-harvester walkdown ~/yavapy-data --limit 50
 uv run yavapy-harvester catchup ~/yavapy-data --limit 50
 uv run yavapy-harvester backfill ~/yavapy-data --limit 50
+uv run yavapy-harvester refresh ~/yavapy-data --limit 50
 uv run yavapy-harvester update ~/yavapy-data some-project
 ```
 
@@ -62,6 +63,9 @@ down, stopping at the first project it has already recorded.
 `backfill` works down the past. It starts below the oldest project recorded and
 goes down, newest first, marking each project it looks at. It stops where
 releases are too old to count.
+
+`refresh` keeps the projects with skills current. When one of them publishes a
+new release, it is looked at again ahead of everything else waiting.
 
 `update` checks one project again, by name, even with no new release.
 

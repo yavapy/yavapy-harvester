@@ -7,6 +7,7 @@ from yavapy_harvester import (
     cli,
     cli_backfill,
     cli_catchup,
+    cli_refresh,
     cli_sync,
     cli_update,
     cli_walkdown,
@@ -34,6 +35,7 @@ def test_bare_tool_prints_the_banner_and_help(capsys):
     assert "yavapy-harvester walkdown DIR" in out
     assert "yavapy-harvester catchup DIR" in out
     assert "yavapy-harvester backfill DIR" in out
+    assert "yavapy-harvester refresh DIR" in out
     assert "yavapy-harvester update DIR NAME" in out
 
 
@@ -44,6 +46,7 @@ def test_bare_tool_prints_the_banner_and_help(capsys):
         ("walkdown", cli_walkdown, args.add_walkdown),
         ("catchup", cli_catchup, args.add_catchup),
         ("backfill", cli_backfill, args.add_backfill),
+        ("refresh", cli_refresh, args.add_refresh),
         ("update", cli_update, args.add_update),
     ],
 )
@@ -62,6 +65,7 @@ def test_bare_command_prints_its_page(word, module, add, capsys):
         ("walkdown", cli_walkdown),
         ("catchup", cli_catchup),
         ("backfill", cli_backfill),
+        ("refresh", cli_refresh),
         ("update", cli_update),
     ],
 )
@@ -77,7 +81,10 @@ def test_version_both_spellings(capsys):
     assert run(["version"], capsys)[1] == run(["--version"], capsys)[1] == f"{args.version_line()}\n"
 
 
-@pytest.mark.parametrize(("word", "module"), [("walkdown", cli_walkdown), ("catchup", cli_catchup), ("backfill", cli_backfill)])
+@pytest.mark.parametrize(
+    ("word", "module"),
+    [("walkdown", cli_walkdown), ("catchup", cli_catchup), ("backfill", cli_backfill), ("refresh", cli_refresh)],
+)
 def test_a_flag_and_no_dir_is_a_usage_error(word, module, capsys):
     """A flag with no DIR names the slot and prints the usage."""
     code, _, err = run([word, "--limit", "5"], capsys)
@@ -124,6 +131,7 @@ def test_sync_takes_no_limit(tmp_path, capsys):
         (["walkdown", "D"], cli_walkdown, "DIR"),
         (["catchup", "D"], cli_catchup, "DIR"),
         (["backfill", "D"], cli_backfill, "DIR"),
+        (["refresh", "D"], cli_refresh, "DIR"),
     ],
 )
 def test_stray_past_the_slots_and_after_the_limit_is_refused(words, module, last, capsys, monkeypatch):
@@ -164,6 +172,7 @@ def test_no_colour(monkeypatch, capsys):
     assert "\x1b[" not in run(["walkdown"], capsys)[1]
     assert "\x1b[" not in run(["catchup"], capsys)[1]
     assert "\x1b[" not in run(["backfill"], capsys)[1]
+    assert "\x1b[" not in run(["refresh"], capsys)[1]
     assert "\x1b[" not in run(["update"], capsys)[1]
 
 
@@ -199,6 +208,21 @@ def test_backfill_summary_ends_on_how_far_it_got(tmp_path, capsys, monkeypatch):
     assert out == "chore: backfill 0 projects, 0 candidates, 0 with skills, down to 0\n"
 
 
+def test_refresh_summary_ends_on_what_is_left(tmp_path, capsys, monkeypatch):
+    """An empty directory checks nothing, makes no call, and the last line reports none left."""
+    monkeypatch.setattr(shared, "get", lambda url, headers=None: pytest.fail(f"called {url}"))
+    code, out, _ = run(["refresh", str(tmp_path)], capsys)
+    assert code == cli.EXIT_OK
+    assert out == "chore: refresh 0 projects, 0 candidates, 0 with skills, 0 left\n"
+
+
+def test_longest_realistic_refresh_title_is_under_100_characters(tmp_path, capsys):
+    """Four-digit counts everywhere still fit the house limit on a commit title."""
+    _, out, _ = run(["refresh", str(tmp_path)], capsys)
+    longest = out.strip().replace("0 ", "9999 ")
+    assert len(longest) < 100
+
+
 def test_longest_realistic_title_is_under_100_characters(tmp_path, capsys):
     """Large counts and a large serial still fit the house limit on a commit title."""
     _, out, _ = run(["backfill", str(tmp_path)], capsys)
@@ -207,7 +231,7 @@ def test_longest_realistic_title_is_under_100_characters(tmp_path, capsys):
     assert len(longest) < 100
 
 
-@pytest.mark.parametrize("word", ["walkdown", "catchup", "backfill"])
+@pytest.mark.parametrize("word", ["walkdown", "catchup", "backfill", "refresh"])
 def test_the_default_limit_is_50(word, capsys):
     """A run nobody sized stays small, and the help says so."""
     assert args.build_parser().parse_args([word, "D"]).limit == 50

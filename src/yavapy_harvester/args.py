@@ -4,7 +4,7 @@ import argparse
 import sys
 from importlib import metadata
 
-from yavapy_harvester import cli_backfill, cli_catchup, cli_sync, cli_update, cli_walkdown, shared
+from yavapy_harvester import cli_backfill, cli_catchup, cli_refresh, cli_sync, cli_update, cli_walkdown, shared
 
 PROG = "yavapy-harvester"
 MONOCHROME = {"color": False} if sys.version_info >= (3, 14) else {}
@@ -74,6 +74,16 @@ def add_backfill(subparsers):
     return backfill
 
 
+def add_refresh(subparsers):
+    """Add the `refresh` subparser and return it."""
+    refresh = subparsers.add_parser(
+        "refresh", help=cli_refresh.HELP, usage=cli_refresh.USAGE, allow_abbrev=False
+    )
+    refresh.add_argument_group("paths").add_argument("dir", metavar="DIR", nargs="?")
+    add_limit(refresh)
+    return refresh
+
+
 def add_update(subparsers):
     """Add the `update` subparser and return it."""
     update = subparsers.add_parser("update", help=cli_update.HELP, usage=cli_update.USAGE, allow_abbrev=False)
@@ -93,7 +103,15 @@ def add_sync(subparsers):
 def build_parser():
     """Return the top-level parser with every command's subparser."""
     usage = "\n       ".join(
-        [cli_sync.USAGE, cli_walkdown.USAGE, cli_catchup.USAGE, cli_backfill.USAGE, cli_update.USAGE, f"{PROG} version"]
+        [
+            cli_sync.USAGE,
+            cli_walkdown.USAGE,
+            cli_catchup.USAGE,
+            cli_backfill.USAGE,
+            cli_refresh.USAGE,
+            cli_update.USAGE,
+            f"{PROG} version",
+        ]
     )
     parser = argparse.ArgumentParser(
         prog=PROG,
@@ -114,6 +132,7 @@ def build_parser():
     add_walkdown(subparsers)
     add_catchup(subparsers)
     add_backfill(subparsers)
+    add_refresh(subparsers)
     add_update(subparsers)
     subparsers.add_parser("version", help="print the installed version and exit", allow_abbrev=False)
     return parser

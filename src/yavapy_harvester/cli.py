@@ -11,8 +11,9 @@
 Yet Another Virtual Aggregator for PyPI. Builds a CSV directory of the
 Agent Skills that live beside published Python command-line tools. Reach for
 `sync` to bring the index in step with PyPI, `walkdown` for the newest,
-`catchup` to climb from its mark, `backfill` to work down the past, and
-`update` to check one project again.
+`catchup` to climb from its mark, `backfill` to work down the past,
+`refresh` for the new releases of projects with skills, and `update` to check
+one project again.
 
 Run a command with nothing after it for its own page.
 
@@ -33,6 +34,7 @@ from yavapy_harvester import (
     args,
     cli_backfill,
     cli_catchup,
+    cli_refresh,
     cli_sync,
     cli_update,
     cli_walkdown,
@@ -83,6 +85,12 @@ COMMANDS = {
         cli_backfill.USAGE,
         cli_backfill.SLOTS,
         lambda paths, parsed: cli_backfill.run(*paths, parsed),
+    ),
+    "refresh": Command(
+        lambda: command_page(cli_refresh, args.add_refresh),
+        cli_refresh.USAGE,
+        cli_refresh.SLOTS,
+        lambda paths, parsed: cli_refresh.run(*paths, parsed),
     ),
     "update": Command(
         lambda: command_page(cli_update, args.add_update),

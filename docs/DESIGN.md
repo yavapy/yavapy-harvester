@@ -127,6 +127,14 @@ bumps the serial, so the line where releases expire rises every day. But a seria
 can also move with no release, so one old release proves nothing. A backfill run
 stops after ten in a row, a stretch that stray serials do not make.
 
+`refresh` puts the projects with skills at the front of the line. They are the
+rows the search page lists, so their new releases matter most. A moved serial on
+one of them otherwise waits for `catchup` to climb that far, which can take
+weeks. A row is due when `projects.csv` gives it a skill and `index.csv` has no
+`checked_at` for it. The two files are read together, because `sync` empties
+the stamp in `index.csv` alone. A refreshed row is stamped like any other, so it
+can stop `walkdown` early, the same as any stamped row in the middle.
+
 `update` rechecks one name on demand. The other commands skip a row already
 looked at, so a project with no new release is otherwise never read again. It takes
 a name, not a list, because a shell loop already makes a list, and one name needs

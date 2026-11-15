@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-15
+
+- `refresh DIR` looks again at projects with skills whose `checked_at` was emptied by
+  `sync`, newest first, and prints how many are left.
+
 ## [0.1.1] - 2026-11-07
 
 - `sync` writes `index.csv`, one row per PyPI project above serial 32,000,000. It is

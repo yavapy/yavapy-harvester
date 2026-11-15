@@ -5,6 +5,7 @@ yavapy-harvester sync DIR
 yavapy-harvester walkdown DIR [--limit N]
 yavapy-harvester catchup DIR [--limit N]
 yavapy-harvester backfill DIR [--limit N]
+yavapy-harvester refresh DIR [--limit N]
 yavapy-harvester update DIR NAME
 yavapy-harvester version
 ```
@@ -15,8 +16,8 @@ abbreviates.
 ## Bare words
 
 - `yavapy-harvester` alone prints the banner and the full help.
-- `yavapy-harvester sync`, `walkdown`, `catchup`, `backfill`, and `update` alone
-  print the command's own page.
+- `yavapy-harvester sync`, `walkdown`, `catchup`, `backfill`, `refresh`, and
+  `update` alone print the command's own page.
 - `yavapy-harvester version` and `yavapy-harvester --version` print
   `yavapy-harvester` and the installed version on one line.
 
@@ -80,6 +81,20 @@ reads no PyPI index. With no candidate in `index.csv`, it starts at the top.
   leaves it.
 - `index.csv` is written once, at the end of the run.
 
+## refresh
+
+Looks again at the projects with skills whose new release is waiting, newest
+first, and reads no PyPI index. Run `sync` first, since it is what empties
+`checked_at` when a serial moves.
+
+- A row is due when its `projects.csv` row has a skill count of at least 1 and
+  its `index.csv` row has an empty `checked_at`. Every other row is passed with
+  no call and no count toward the limit, and a stamped row does not stop the run.
+- A row with serial 0 is passed, and so is a name with no row in `index.csv`.
+- It stamps rows as `backfill` does, and the row keeps the serial `index.csv`
+  holds. It keeps no mark.
+- `index.csv` is written once, at the end of the run.
+
 ## update
 
 Checks NAME whatever its row's serial. A name in `index.csv` keeps the serial
@@ -106,7 +121,8 @@ is 50.
 allows 60 an hour.
 
 Each prints one line: the projects checked, the candidates among them, the
-candidates with a skill, and where the run got to. `update` prints the version and
+candidates with a skill, and where the run got to, or for `refresh` how many due
+rows are left. `update` prints the version and
 the skill files found, that the project is not a candidate, or that it is too
 old, and `sync` its new and moved rows. The line is worded to serve as the data
 commit's title, and a failed run prints nothing, so git aborts:
@@ -116,6 +132,7 @@ chore: sync 1204 new, 87 moved, top 43317471
 chore: walkdown 40 projects, 1 candidates, 0 with skills, down to 43085133
 chore: catchup 5 projects, 0 candidates, 0 with skills, mark 43027309
 chore: backfill 5 projects, 1 candidates, 1 with skills, down to 42987415
+chore: refresh 3 projects, 3 candidates, 3 with skills, 126 left
 chore: update abx-dl to 1.13.317, 1 with skills
 chore: update some-project, not a candidate
 chore: update old-project, too old
