@@ -130,7 +130,10 @@ def test_failed_lookup_saves_the_index_then_raises(tmp_path):
             raise urllib.error.URLError("rate limited")
         return good(url, headers)
 
-    with pytest.raises(errors.RuntimeFailure, match=r"stopped at b after 1 projects; the index is saved"):
+    with pytest.raises(
+        errors.RuntimeFailure,
+        match=r"stopped at b after 1 projects; the index is saved",
+    ):
         cli_refresh.refresh(tmp_path, get, now=NOW)
     assert stored(tmp_path)["c"]["checked_at"] == STAMP
     assert stored(tmp_path)["b"]["checked_at"] is None
@@ -159,6 +162,6 @@ def test_nothing_due_makes_no_call_and_no_write(tmp_path):
 
 def test_missing_files_check_nothing(tmp_path):
     """No index and no CSV, no work, and nothing written."""
-    get, calls = counting({})
+    get, _calls = counting({})
     assert cli_refresh.refresh(tmp_path, get, now=NOW) == (0, 0, 0, 0)
     assert list(tmp_path.iterdir()) == []

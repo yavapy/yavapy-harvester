@@ -30,7 +30,8 @@ MARKS = "marks.json"
 def parse(row):
     """Return a CSV row as a dict, with empty or missing cells as None and counts as integers."""
     return {
-        key: None if value in ("", None) else int(value) if key in INTEGERS else value for key, value in row.items()
+        key: None if value in ("", None) else int(value) if key in INTEGERS else value
+        for key, value in row.items()
     }
 
 
@@ -50,7 +51,9 @@ def write_csv(path, rows):
         writer = csv.DictWriter(file, COLUMNS, lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({key: "" if value is None else value for key, value in row.items()})
+            writer.writerow(
+                {key: "" if value is None else value for key, value in row.items()}
+            )
     os.replace(partial, path)
 
 
@@ -61,7 +64,10 @@ def write_rows(directory, rows):
 
 def write_index(directory, rows):
     """Write `rows`, a {name: row} map, to the index, newest serial first, then by name."""
-    write_csv(Path(directory) / INDEX, sorted(rows.values(), key=lambda row: (-row["serial"], row["name"])))
+    write_csv(
+        Path(directory) / INDEX,
+        sorted(rows.values(), key=lambda row: (-row["serial"], row["name"])),
+    )
 
 
 def read_marks(directory):
@@ -84,4 +90,3 @@ def write_marks(directory, marks):
     partial = path.with_suffix(".json.partial")
     partial.write_text(json.dumps(marks, indent=2, sort_keys=True) + "\n")
     os.replace(partial, path)
-

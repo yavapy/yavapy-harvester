@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-15
+
+### Added
+
+- GitHub Actions CI runs pytest and ruff on Python 3.14 and 3.15.
+- The package metadata declares the MIT licence and Python 3.14 and 3.15.
+
+### Changed
+
+- The repository lives at github.com/yavapy/yavapy-harvester, not
+  github.com/east-van-ai, and the user agent and README name it there.
+
+### Fixed
+
+- A connection dropped mid-request stops a run with the usual one-line error, not a
+  traceback.
+
 ## [0.1.2] - 2026-11-15
 
 - `refresh DIR` looks again at projects with skills whose `checked_at` was emptied by

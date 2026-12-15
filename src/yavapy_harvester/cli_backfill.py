@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Backfill
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Work down index.csv in DIR from its lowest candidate, and record each candidate
 in a CSV in DIR, whether or not its repository holds a SKILL.md.
@@ -60,9 +60,13 @@ def backfill(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
     index = data.read_rows(directory, data.INDEX)
     rows = data.read_rows(directory)
     order = sorted(index.values(), key=lambda row: (-row["serial"], row["name"]))
-    found = [place for place, row in enumerate(order) if row["version"] and row["serial"] > 0]
+    found = [
+        place for place, row in enumerate(order) if row["version"] and row["serial"] > 0
+    ]
     start = found[-1] + 1 if found else 0
-    reached = order[start - 1]["serial"] if start else order[0]["serial"] if order else 0
+    reached = (
+        order[start - 1]["serial"] if start else order[0]["serial"] if order else 0
+    )
 
     checked = candidates = with_skills = expired = 0
     try:
@@ -72,7 +76,9 @@ def backfill(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
             if checked >= limit:
                 break
             try:
-                released, row = harvest.visit(directory, rows, index, entry, get, token, now)
+                released, row = harvest.visit(
+                    directory, rows, index, entry, get, token, now
+                )
             except (urllib.error.URLError, TimeoutError) as failure:
                 raise errors.RuntimeFailure(
                     f"stopped at {entry['name']} after {checked} projects; the index is saved: {failure}"
@@ -96,5 +102,9 @@ def backfill(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
 def run(path, parsed):
     """Work down the index in the data directory at `path` and print a one-line summary."""
     shared.require_directory(path)
-    checked, candidates, with_skills, reached = backfill(path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN"))
-    print(f"chore: backfill {checked} projects, {candidates} candidates, {with_skills} with skills, down to {reached}")
+    checked, candidates, with_skills, reached = backfill(
+        path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN")
+    )
+    print(
+        f"chore: backfill {checked} projects, {candidates} candidates, {with_skills} with skills, down to {reached}"
+    )

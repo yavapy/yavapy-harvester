@@ -23,7 +23,9 @@ def topics_and_license(get, repo_url, token=None):
     if body is None:
         return None, None
     repo = json.loads(body)
-    return "; ".join(sorted(repo.get("topics") or [])) or None, (repo.get("license") or {}).get("spdx_id")
+    return "; ".join(sorted(repo.get("topics") or [])) or None, (
+        repo.get("license") or {}
+    ).get("spdx_id")
 
 
 def skill_paths(get, repo_url, ref, token=None):
@@ -34,7 +36,10 @@ def skill_paths(get, repo_url, ref, token=None):
     """
     owner_repo = repo_url.removeprefix("https://github.com/")
     tree_ish = quote(ref, safe="")
-    body = get(f"https://api.github.com/repos/{owner_repo}/git/trees/{tree_ish}?recursive=1", api_headers(token))
+    body = get(
+        f"https://api.github.com/repos/{owner_repo}/git/trees/{tree_ish}?recursive=1",
+        api_headers(token),
+    )
     if body is None:
         return None
     tree = json.loads(body)
@@ -43,5 +48,6 @@ def skill_paths(get, repo_url, ref, token=None):
     return [
         entry["path"]
         for entry in tree["tree"]
-        if entry["type"] == "blob" and (entry["path"] == "SKILL.md" or entry["path"].endswith("/SKILL.md"))
+        if entry["type"] == "blob"
+        and (entry["path"] == "SKILL.md" or entry["path"].endswith("/SKILL.md"))
     ]

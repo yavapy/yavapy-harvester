@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Walkdown
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Work down index.csv in DIR from the top, and record each candidate in a CSV in
 DIR, whether or not its repository holds a SKILL.md.
@@ -85,5 +85,9 @@ def walkdown(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
 def run(path, parsed):
     """Work down the index in the data directory at `path` and print a one-line summary."""
     shared.require_directory(path)
-    checked, candidates, with_skills, reached = walkdown(path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN"))
-    print(f"chore: walkdown {checked} projects, {candidates} candidates, {with_skills} with skills, down to {reached}")
+    checked, candidates, with_skills, reached = walkdown(
+        path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN")
+    )
+    print(
+        f"chore: walkdown {checked} projects, {candidates} candidates, {with_skills} with skills, down to {reached}"
+    )

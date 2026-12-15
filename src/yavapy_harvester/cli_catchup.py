@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Catchup
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Climb index.csv in DIR from the catchup mark, and record each candidate in a
 CSV in DIR, whether or not its repository holds a SKILL.md.
@@ -101,5 +101,9 @@ def catchup(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
 def run(path, parsed):
     """Climb from the catchup mark into the data directory at `path` and print a one-line summary."""
     shared.require_directory(path)
-    checked, candidates, with_skills, serial = catchup(path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN"))
-    print(f"chore: catchup {checked} projects, {candidates} candidates, {with_skills} with skills, mark {serial}")
+    checked, candidates, with_skills, serial = catchup(
+        path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN")
+    )
+    print(
+        f"chore: catchup {checked} projects, {candidates} candidates, {with_skills} with skills, mark {serial}"
+    )

@@ -1,8 +1,10 @@
 """Tests for the HTTP helper, against a local server."""
 
 import gzip
+import http.client
 import http.server
 import threading
+import urllib.error
 
 import pytest
 
@@ -12,14 +14,19 @@ BODY = b"hello " * 100
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    """Answer gzip when asked, and plain on /plain."""
+    """Answer gzip when asked, plain on /plain, and nothing on /hangup."""
 
     def do_GET(self):
         """Serve BODY, gzipped only when the client asks and the path allows."""
+        if self.path == "/hangup":
+            self.close_connection = True
+            return
         if self.path == "/missing":
             self.send_error(404)
             return
-        zipped = "gzip" in self.headers.get("Accept-Encoding", "") and self.path != "/plain"
+        zipped = (
+            "gzip" in self.headers.get("Accept-Encoding", "") and self.path != "/plain"
+        )
         if self.path == "/zipped" and not zipped:
             self.send_error(406)
             return
@@ -59,3 +66,10 @@ def test_plain_answer_passes_through(server):
 def test_missing_page_is_none(server):
     """A 404 answers None."""
     assert shared.get(f"{server}/missing") is None
+
+
+def test_dropped_connection_is_a_url_error(server):
+    """A server that hangs up without answering raises URLError, not RemoteDisconnected."""
+    with pytest.raises(urllib.error.URLError) as caught:
+        shared.get(f"{server}/hangup")
+    assert isinstance(caught.value.reason, http.client.RemoteDisconnected)

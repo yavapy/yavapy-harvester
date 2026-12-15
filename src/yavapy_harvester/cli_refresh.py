@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Refresh
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Look again at the projects with skills whose new release is waiting, and record
 each one in a CSV in DIR.
@@ -89,5 +89,9 @@ def refresh(directory, get, limit=shared.DEFAULT_LIMIT, token=None, now=None):
 def run(path, parsed):
     """Refresh the data directory at `path` and print a one-line summary."""
     shared.require_directory(path)
-    checked, candidates, with_skills, left = refresh(path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN"))
-    print(f"chore: refresh {checked} projects, {candidates} candidates, {with_skills} with skills, {left} left")
+    checked, candidates, with_skills, left = refresh(
+        path, shared.get, parsed.limit, os.environ.get("GITHUB_TOKEN")
+    )
+    print(
+        f"chore: refresh {checked} projects, {candidates} candidates, {with_skills} with skills, {left} left"
+    )

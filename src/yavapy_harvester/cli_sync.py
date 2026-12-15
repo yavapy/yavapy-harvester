@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Sync
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Bring index.csv in DIR in step with PyPI's index, with no lookups.
 
@@ -41,7 +41,10 @@ def sync(directory, get):
         key = pypi.normalize(name)
         row = rows.get(key)
         if row is None:
-            rows[key] = {column: None for column in data.COLUMNS} | {"name": key, "serial": serial}
+            rows[key] = {column: None for column in data.COLUMNS} | {
+                "name": key,
+                "serial": serial,
+            }
             new += 1
         elif 0 < row["serial"] < serial:
             row["serial"] = serial

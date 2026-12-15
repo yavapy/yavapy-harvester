@@ -8,7 +8,11 @@ LATE = "2026-11-06T00:00:00+00:00"
 
 def row(name, serial, checked_at=EARLY, **cells):
     """Return a row for `name`, with `cells` on top."""
-    return {column: None for column in data.COLUMNS} | {"name": name, "serial": serial, "checked_at": checked_at} | cells
+    return (
+        {column: None for column in data.COLUMNS}
+        | {"name": name, "serial": serial, "checked_at": checked_at}
+        | cells
+    )
 
 
 def stored(directory, projects=(), index=()):
@@ -31,7 +35,11 @@ def test_csv_row_with_no_index_row_is_added(tmp_path):
 
 def test_later_look_replaces_the_index_row(tmp_path):
     """The CSV row wins when it was checked later."""
-    stored(tmp_path, projects=[row("tool", 10, LATE, version="2.0")], index=[row("tool", 10, version="1.0")])
+    stored(
+        tmp_path,
+        projects=[row("tool", 10, LATE, version="2.0")],
+        index=[row("tool", 10, version="1.0")],
+    )
     assert fold.fold(tmp_path) == 1
     assert indexed(tmp_path)["tool"]["version"] == "2.0"
 
@@ -40,7 +48,10 @@ def test_earlier_or_equal_look_does_not(tmp_path):
     """The index keeps a row checked at the same time or later."""
     stored(
         tmp_path,
-        projects=[row("same", 10, version="old"), row("older", 10, EARLY, version="old")],
+        projects=[
+            row("same", 10, version="old"),
+            row("older", 10, EARLY, version="old"),
+        ],
         index=[row("same", 10, version="kept"), row("older", 10, LATE, version="kept")],
     )
     assert fold.fold(tmp_path) == 0
@@ -49,14 +60,22 @@ def test_earlier_or_equal_look_does_not(tmp_path):
 
 def test_unlooked_index_row_with_the_same_serial_is_replaced(tmp_path):
     """A row sync added, then a harvest checked, comes across."""
-    stored(tmp_path, projects=[row("tool", 10, version="1.0")], index=[row("tool", 10, None)])
+    stored(
+        tmp_path,
+        projects=[row("tool", 10, version="1.0")],
+        index=[row("tool", 10, None)],
+    )
     assert fold.fold(tmp_path) == 1
     assert indexed(tmp_path)["tool"]["checked_at"] == EARLY
 
 
 def test_row_sync_moved_is_kept(tmp_path):
     """A newer serial with an emptied checked_at is not undone by an older look."""
-    stored(tmp_path, projects=[row("tool", 10, version="1.0")], index=[row("tool", 20, None, version="1.0")])
+    stored(
+        tmp_path,
+        projects=[row("tool", 10, version="1.0")],
+        index=[row("tool", 20, None, version="1.0")],
+    )
     assert fold.fold(tmp_path) == 0
     assert indexed(tmp_path)["tool"]["serial"] == 20
     assert indexed(tmp_path)["tool"]["checked_at"] is None
@@ -64,14 +83,22 @@ def test_row_sync_moved_is_kept(tmp_path):
 
 def test_removed_csv_row_replaces_the_index_row(tmp_path):
     """A removal made by hand in projects.csv reaches the index."""
-    stored(tmp_path, projects=[row("gone", 0, None)], index=[row("gone", 20, LATE, version="1.0")])
+    stored(
+        tmp_path,
+        projects=[row("gone", 0, None)],
+        index=[row("gone", 20, LATE, version="1.0")],
+    )
     assert fold.fold(tmp_path) == 1
     assert indexed(tmp_path)["gone"]["serial"] == 0
 
 
 def test_removed_index_row_is_never_replaced(tmp_path):
     """Removed stays removed."""
-    stored(tmp_path, projects=[row("gone", 30, LATE, version="1.0")], index=[row("gone", 0, None)])
+    stored(
+        tmp_path,
+        projects=[row("gone", 30, LATE, version="1.0")],
+        index=[row("gone", 0, None)],
+    )
     assert fold.fold(tmp_path) == 0
     assert indexed(tmp_path)["gone"]["serial"] == 0
 
@@ -97,9 +124,13 @@ def test_csv_and_marks_are_untouched(tmp_path):
     """The job writes the index and nothing else."""
     stored(tmp_path, projects=[row("tool", 10)])
     data.write_marks(tmp_path, {"catchup": 10})
-    before = {name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)}
+    before = {
+        name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)
+    }
     fold.fold(tmp_path)
-    assert {name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)} == before
+    assert {
+        name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)
+    } == before
 
 
 def test_missing_csv_folds_nothing(tmp_path):

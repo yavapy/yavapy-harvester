@@ -76,7 +76,9 @@ def test_a_missing_repository_leaves_both_empty_and_the_row_written(tmp_path):
 
 def test_another_host_makes_no_repository_call_and_keeps_its_keywords():
     """Only GitHub has the call, and keywords come from PyPI whatever the host."""
-    doc = with_keywords(pypi_doc("tool", repo="https://gitlab.com/o/{name}"), "scraping")
+    doc = with_keywords(
+        pypi_doc("tool", repo="https://gitlab.com/o/{name}"), "scraping"
+    )
     get, urls = serving({"https://pypi.org/pypi/tool/json": doc})
     row = harvest.check(get, "tool", 55, None, NOW)
     assert urls == ["https://pypi.org/pypi/tool/json"]
@@ -124,7 +126,9 @@ def test_each_github_candidate_costs_one_repository_call():
 def test_an_old_row_writes_back_with_empty_cells(tmp_path):
     """A row from the old shape gains the new header and empty cells, and keeps its own."""
     old = "name,serial,version,summary,classifiers,released_at,checked_at,repo_url,tag,skill_count,skill_path\n"
-    (tmp_path / "projects.csv").write_text(f"{old}tool,55,1.0,does,,,,,,1,SKILL.md\ngone,0\n")
+    (tmp_path / "projects.csv").write_text(
+        f"{old}tool,55,1.0,does,,,,,,1,SKILL.md\ngone,0\n"
+    )
     data.write_rows(tmp_path, data.read_rows(tmp_path))
     lines = (tmp_path / "projects.csv").read_text().splitlines()
     assert lines[0] == f"{old.strip()},topics,license,keywords"

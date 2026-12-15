@@ -39,7 +39,7 @@ def test_a_stamped_non_candidate_stops_the_run_too(tmp_path):
 def test_row_sync_moved_is_looked_at_again(tmp_path):
     """An emptied checked_at on a candidate's row means a fresh look."""
     indexed(tmp_path, stub("tool", 90, version="0.9"), candidate("b", 80))
-    get, calls = counting({"tool": (90, *skill("tool"))})
+    get, _calls = counting({"tool": (90, *skill("tool"))})
     assert cli_walkdown.walkdown(tmp_path, get, now=NOW) == (1, 1, 1, 90)
     assert stored(tmp_path)["tool"]["version"] == "1.0"
 
@@ -68,7 +68,9 @@ def test_non_candidate_is_stamped_in_the_index_only(tmp_path):
     indexed(tmp_path, stub("web", 90))
     get, _ = counting({"web": (90, *web("web"))})
     cli_walkdown.walkdown(tmp_path, get, now=NOW)
-    assert stored(tmp_path)["web"] == stub("web", 90, checked_at=STAMP, released_at="2026-10-01T12:00:00+00:00")
+    assert stored(tmp_path)["web"] == stub(
+        "web", 90, checked_at=STAMP, released_at="2026-10-01T12:00:00+00:00"
+    )
     assert data.read_rows(tmp_path) == {}
 
 
@@ -84,7 +86,7 @@ def test_csv_row_no_longer_a_candidate_drops_out(tmp_path):
 def test_limit_caps_the_lookups(tmp_path):
     """Three rows, two looked at, and the third waits."""
     indexed(tmp_path, stub("c", 90), stub("b", 80), stub("a", 70))
-    get, calls = counting({name: (0, *web(name)) for name in "abc"})
+    get, _calls = counting({name: (0, *web(name)) for name in "abc"})
     assert cli_walkdown.walkdown(tmp_path, get, limit=2, now=NOW) == (2, 0, 0, 80)
     assert stored(tmp_path)["a"]["checked_at"] is None
 
@@ -109,7 +111,10 @@ def test_failed_lookup_saves_the_index_then_raises(tmp_path):
             raise urllib.error.URLError("rate limited")
         return good(url, headers)
 
-    with pytest.raises(errors.RuntimeFailure, match=r"stopped at b after 1 projects; the index is saved"):
+    with pytest.raises(
+        errors.RuntimeFailure,
+        match=r"stopped at b after 1 projects; the index is saved",
+    ):
         cli_walkdown.walkdown(tmp_path, get, now=NOW)
     assert stored(tmp_path)["c"]["checked_at"] == STAMP
     assert stored(tmp_path)["b"]["checked_at"] is None
@@ -126,6 +131,6 @@ def test_marks_are_untouched(tmp_path):
 
 def test_missing_index_checks_nothing(tmp_path):
     """No index, no work, and nothing written."""
-    get, calls = counting({})
+    get, _calls = counting({})
     assert cli_walkdown.walkdown(tmp_path, get, now=NOW) == (0, 0, 0, 0)
     assert list(tmp_path.iterdir()) == []

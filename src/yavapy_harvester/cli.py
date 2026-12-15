@@ -1,7 +1,7 @@
 """
 # ==============================================
 # East Van AI -- AI for the rest of us!
-# https://github.com/east-van-ai/yavapy-harvester
+# https://github.com/yavapy/yavapy-harvester
 # contact: east-van-ai@proton.me
 # license: MIT
 # ==============================================

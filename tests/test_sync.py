@@ -15,7 +15,10 @@ def index(top, **serials):
     body = json.dumps(
         {
             "meta": {"_last-serial": top},
-            "projects": [{"name": name, "_last-serial": serial} for name, serial in serials.items()],
+            "projects": [
+                {"name": name, "_last-serial": serial}
+                for name, serial in serials.items()
+            ],
         }
     ).encode()
 
@@ -30,8 +33,17 @@ def index(top, **serials):
 
 def row(name, serial, **cells):
     """Return a looked-at row for `name`, with `cells` on top."""
-    looked = {"version": "1.0", "checked_at": "2026-10-30T00:00:00+00:00", "summary": "does things"}
-    return {column: None for column in data.COLUMNS} | {"name": name, "serial": serial} | looked | cells
+    looked = {
+        "version": "1.0",
+        "checked_at": "2026-10-30T00:00:00+00:00",
+        "summary": "does things",
+    }
+    return (
+        {column: None for column in data.COLUMNS}
+        | {"name": name, "serial": serial}
+        | looked
+        | cells
+    )
 
 
 def indexed(directory):
@@ -46,8 +58,15 @@ def seeded(directory, *rows):
 
 def test_new_name_above_the_floor_gets_name_and_serial(tmp_path):
     """A name with no row gets a row holding its name and serial alone."""
-    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (1, 0, FLOOR + 9)
-    assert indexed(tmp_path) == {"tool": {column: None for column in data.COLUMNS} | {"name": "tool", "serial": FLOOR + 5}}
+    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (
+        1,
+        0,
+        FLOOR + 9,
+    )
+    assert indexed(tmp_path) == {
+        "tool": {column: None for column in data.COLUMNS}
+        | {"name": "tool", "serial": FLOOR + 5}
+    }
 
 
 def test_names_at_or_under_the_floor_get_no_row(tmp_path):
@@ -59,7 +78,11 @@ def test_names_at_or_under_the_floor_get_no_row(tmp_path):
 def test_moved_row_takes_the_serial_and_empties_checked_at(tmp_path):
     """The other cells keep the last look."""
     seeded(tmp_path, row("tool", FLOOR + 1))
-    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (0, 1, FLOOR + 9)
+    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (
+        0,
+        1,
+        FLOOR + 9,
+    )
     stored = indexed(tmp_path)["tool"]
     assert stored["serial"] == FLOOR + 5
     assert stored["checked_at"] is None
@@ -71,13 +94,21 @@ def test_moved_row_takes_the_serial_and_empties_checked_at(tmp_path):
 def test_row_holding_the_serial_or_newer_is_untouched(tmp_path, serial):
     """Only an older serial counts as moved."""
     seeded(tmp_path, row("tool", serial))
-    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (0, 0, FLOOR + 9)
+    assert cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5)) == (
+        0,
+        0,
+        FLOOR + 9,
+    )
     assert indexed(tmp_path)["tool"] == row("tool", serial)
 
 
 def test_removed_row_stays_removed(tmp_path):
     """A serial 0 row is left alone, however high the index lists the name."""
-    seeded(tmp_path, row("gone", FLOOR + 1), {column: None for column in data.COLUMNS} | {"name": "gone", "serial": 0})
+    seeded(
+        tmp_path,
+        row("gone", FLOOR + 1),
+        {column: None for column in data.COLUMNS} | {"name": "gone", "serial": 0},
+    )
     cli_sync.sync(tmp_path, index(FLOOR + 9, gone=FLOOR + 5))
     assert indexed(tmp_path)["gone"]["serial"] == 0
 
@@ -85,7 +116,11 @@ def test_removed_row_stays_removed(tmp_path):
 def test_name_spelled_another_way_finds_its_row(tmp_path):
     """The index's spelling is normalized before the lookup."""
     seeded(tmp_path, row("my-tool", FLOOR + 1))
-    assert cli_sync.sync(tmp_path, index(FLOOR + 9, My_Tool=FLOOR + 5)) == (0, 1, FLOOR + 9)
+    assert cli_sync.sync(tmp_path, index(FLOOR + 9, My_Tool=FLOOR + 5)) == (
+        0,
+        1,
+        FLOOR + 9,
+    )
     assert set(indexed(tmp_path)) == {"my-tool"}
 
 
@@ -105,9 +140,15 @@ def test_sync_ignores_the_csv(tmp_path):
 
 def test_index_is_sorted_by_serial_newest_first_then_by_name(tmp_path):
     """Removed rows sit at the end."""
-    seeded(tmp_path, {column: None for column in data.COLUMNS} | {"name": "gone", "serial": 0})
+    seeded(
+        tmp_path,
+        {column: None for column in data.COLUMNS} | {"name": "gone", "serial": 0},
+    )
     cli_sync.sync(tmp_path, index(FLOOR + 9, b=FLOOR + 5, a=FLOOR + 5, c=FLOOR + 8))
-    names = [line.split(",")[0] for line in (tmp_path / data.INDEX).read_text().splitlines()[1:]]
+    names = [
+        line.split(",")[0]
+        for line in (tmp_path / data.INDEX).read_text().splitlines()[1:]
+    ]
     assert names == ["c", "a", "b", "gone"]
 
 
@@ -115,9 +156,13 @@ def test_csv_and_marks_are_untouched(tmp_path):
     """Sync writes the index and nothing else."""
     data.write_rows(tmp_path, {"tool": row("tool", FLOOR + 1)})
     data.write_marks(tmp_path, {"catchup": FLOOR})
-    before = {name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)}
+    before = {
+        name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)
+    }
     cli_sync.sync(tmp_path, index(FLOOR + 9, tool=FLOOR + 5))
-    assert {name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)} == before
+    assert {
+        name: (tmp_path / name).read_bytes() for name in (data.PROJECTS, data.MARKS)
+    } == before
 
 
 def test_failed_index_read_writes_nothing(tmp_path):

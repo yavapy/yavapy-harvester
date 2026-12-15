@@ -1,7 +1,7 @@
 """
         YavaPy harvester -- Update
 
-https://github.com/east-van-ai/yavapy-harvester
+https://github.com/yavapy/yavapy-harvester
 
 Check one project again, and record it in a CSV in DIR, whether or not its
 repository holds a SKILL.md.
@@ -64,18 +64,26 @@ def update(directory, name, get, token=None, now=None):
         raise errors.ReadinessError(f"{key} was removed: its row has serial 0")
     entry = index.get(key)
     try:
-        released, serial, row = harvest.look(get, name, entry["serial"] if entry else None, token, now)
+        released, serial, row = harvest.look(
+            get, name, entry["serial"] if entry else None, token, now
+        )
     except (urllib.error.URLError, TimeoutError) as failure:
         raise errors.ReadinessError(f"could not check {name}: {failure}") from failure
     harvest.record(directory, rows, row, name)
 
-    oldest = min((other["serial"] for other in index.values() if other["serial"] > 0), default=None)
+    oldest = min(
+        (other["serial"] for other in index.values() if other["serial"] > 0),
+        default=None,
+    )
     if entry is None and serial is not None and oldest is not None and serial < oldest:
         return row, True
     if row is not None:
         index[key] = row
     elif serial is not None:
-        entry = entry or {column: None for column in data.COLUMNS} | {"name": key, "serial": serial}
+        entry = entry or {column: None for column in data.COLUMNS} | {
+            "name": key,
+            "serial": serial,
+        }
         entry["checked_at"] = now.isoformat(timespec="seconds")
         if released is not None:
             entry["released_at"] = released.isoformat(timespec="seconds")
@@ -97,4 +105,6 @@ def run(path, name, parsed):
     elif row is None:
         print(f"chore: update {pypi.normalize(name)}, not a candidate")
     else:
-        print(f"chore: update {row['name']} to {row['version']}, {row['skill_count'] or 0} with skills")
+        print(
+            f"chore: update {row['name']} to {row['version']}, {row['skill_count'] or 0} with skills"
+        )

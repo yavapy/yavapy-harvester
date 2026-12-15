@@ -23,7 +23,9 @@ def normalize(name):
 def index(get):
     """Return PyPI's current serial and a (serial, name) pair per project."""
     data = json.loads(get(INDEX_URL, {"Accept": INDEX_ACCEPT}))
-    return data["meta"]["_last-serial"], [(p["_last-serial"], p["name"]) for p in data["projects"]]
+    return data["meta"]["_last-serial"], [
+        (p["_last-serial"], p["name"]) for p in data["projects"]
+    ]
 
 
 def project(get, name):
@@ -35,7 +37,9 @@ def project(get, name):
 def released(doc):
     """Return the upload time of a project's latest release, or None when it has no files."""
     uploads = [file["upload_time_iso_8601"] for file in doc.get("urls") or []]
-    return max(datetime.fromisoformat(upload) for upload in uploads) if uploads else None
+    return (
+        max(datetime.fromisoformat(upload) for upload in uploads) if uploads else None
+    )
 
 
 def release(doc, now):

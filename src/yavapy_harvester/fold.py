@@ -25,7 +25,9 @@ def replaces(current, row):
         return False
     if row["serial"] == 0:
         return True
-    return current["serial"] <= row["serial"] and (row["checked_at"] or "") > (current["checked_at"] or "")
+    return current["serial"] <= row["serial"] and (row["checked_at"] or "") > (
+        current["checked_at"] or ""
+    )
 
 
 def fold(directory):

@@ -5,12 +5,17 @@ from yavapy_harvester import data
 
 def row(name, **cells):
     """Return a full row for `name`, empty unless given."""
-    return {column: None for column in data.COLUMNS} | {"name": name, "serial": 1} | cells
+    return (
+        {column: None for column in data.COLUMNS} | {"name": name, "serial": 1} | cells
+    )
 
 
 def test_rows_round_trip_with_empty_cells_as_none(tmp_path):
     """Integers come back as integers, and empty cells as None."""
-    rows = {"a": row("a", summary='says "hi", twice', skill_count=0), "b": row("b", skill_count=None)}
+    rows = {
+        "a": row("a", summary='says "hi", twice', skill_count=0),
+        "b": row("b", skill_count=None),
+    }
     data.write_rows(tmp_path, rows)
     assert data.read_rows(tmp_path) == rows
 

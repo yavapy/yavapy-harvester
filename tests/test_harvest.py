@@ -8,9 +8,16 @@ from yavapy_harvester import data, harvest
 NOW = datetime(2026, 10, 30, tzinfo=UTC)
 
 
-def pypi_doc(name, console=True, uploaded="2026-10-01T12:00:00Z", repo="https://github.com/o/{name}"):
+def pypi_doc(
+    name,
+    console=True,
+    uploaded="2026-10-01T12:00:00Z",
+    repo="https://github.com/o/{name}",
+):
     """Return a JSON API document for a fixture project."""
-    classifiers = ["Environment :: Console"] if console else ["Environment :: Web Environment"]
+    classifiers = (
+        ["Environment :: Console"] if console else ["Environment :: Web Environment"]
+    )
     info = {
         "name": name,
         "version": "1.0",
@@ -19,12 +26,16 @@ def pypi_doc(name, console=True, uploaded="2026-10-01T12:00:00Z", repo="https://
         "project_urls": {"Source": repo.format(name=name)},
         "home_page": None,
     }
-    return json.dumps({"info": info, "last_serial": 55, "urls": [{"upload_time_iso_8601": uploaded}]}).encode()
+    return json.dumps(
+        {"info": info, "last_serial": 55, "urls": [{"upload_time_iso_8601": uploaded}]}
+    ).encode()
 
 
 def tree(*paths):
     """Return a GitHub tree response holding `paths` as blobs."""
-    return json.dumps({"truncated": False, "tree": [{"path": p, "type": "blob"} for p in paths]}).encode()
+    return json.dumps(
+        {"truncated": False, "tree": [{"path": p, "type": "blob"} for p in paths]}
+    ).encode()
 
 
 def fake_pypi(serial, projects, tag="v1.0"):
@@ -34,12 +45,16 @@ def fake_pypi(serial, projects, tag="v1.0"):
     """
     index = {
         "meta": {"_last-serial": serial},
-        "projects": [{"name": name, "_last-serial": s} for name, (s, _, _) in projects.items()],
+        "projects": [
+            {"name": name, "_last-serial": s} for name, (s, _, _) in projects.items()
+        ],
     }
     bodies = {"https://pypi.org/simple/": json.dumps(index).encode()}
     for name, (_, doc, paths) in projects.items():
         bodies[f"https://pypi.org/pypi/{name}/json"] = doc
-        bodies[f"https://api.github.com/repos/o/{name}/git/trees/{tag}?recursive=1"] = paths
+        bodies[f"https://api.github.com/repos/o/{name}/git/trees/{tag}?recursive=1"] = (
+            paths
+        )
 
     def get(url, headers=None):
         """Serve a fixture body."""
@@ -60,7 +75,9 @@ def rows(directory):
 
 def check(projects, name, tag="v1.0"):
     """Return `name`'s row from `check()` against fixture `projects`, at its fixture serial."""
-    return harvest.check(fake_pypi(110, projects, tag=tag), name, projects[name][0], None, NOW)
+    return harvest.check(
+        fake_pypi(110, projects, tag=tag), name, projects[name][0], None, NOW
+    )
 
 
 def test_row_holds_every_column():
@@ -107,7 +124,11 @@ def test_misses_are_kept_and_non_candidates_are_not():
         "gone": (107, None, None),
     }
     found = {name: check(projects, name) for name in projects}
-    assert {name: (row["repo_url"], row["skill_count"]) for name, row in found.items() if row} == {
+    assert {
+        name: (row["repo_url"], row["skill_count"])
+        for name, row in found.items()
+        if row
+    } == {
         "plain": ("https://github.com/o/plain", 0),
         "nohost": (None, None),
         "gitlab": ("https://gitlab.com/o/gitlab", None),

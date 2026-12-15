@@ -4,7 +4,15 @@ import argparse
 import sys
 from importlib import metadata
 
-from yavapy_harvester import cli_backfill, cli_catchup, cli_refresh, cli_sync, cli_update, cli_walkdown, shared
+from yavapy_harvester import (
+    cli_backfill,
+    cli_catchup,
+    cli_refresh,
+    cli_sync,
+    cli_update,
+    cli_walkdown,
+    shared,
+)
 
 PROG = "yavapy-harvester"
 MONOCHROME = {"color": False} if sys.version_info >= (3, 14) else {}
@@ -86,7 +94,9 @@ def add_refresh(subparsers):
 
 def add_update(subparsers):
     """Add the `update` subparser and return it."""
-    update = subparsers.add_parser("update", help=cli_update.HELP, usage=cli_update.USAGE, allow_abbrev=False)
+    update = subparsers.add_parser(
+        "update", help=cli_update.HELP, usage=cli_update.USAGE, allow_abbrev=False
+    )
     paths = update.add_argument_group("paths")
     paths.add_argument("dir", metavar="DIR", nargs="?")
     paths.add_argument("name", metavar="NAME", nargs="?")
@@ -95,7 +105,9 @@ def add_update(subparsers):
 
 def add_sync(subparsers):
     """Add the `sync` subparser and return it."""
-    sync = subparsers.add_parser("sync", help=cli_sync.HELP, usage=cli_sync.USAGE, allow_abbrev=False)
+    sync = subparsers.add_parser(
+        "sync", help=cli_sync.HELP, usage=cli_sync.USAGE, allow_abbrev=False
+    )
     sync.add_argument_group("paths").add_argument("dir", metavar="DIR", nargs="?")
     return sync
 
@@ -134,7 +146,9 @@ def build_parser():
     add_backfill(subparsers)
     add_refresh(subparsers)
     add_update(subparsers)
-    subparsers.add_parser("version", help="print the installed version and exit", allow_abbrev=False)
+    subparsers.add_parser(
+        "version", help="print the installed version and exit", allow_abbrev=False
+    )
     return parser
 
 

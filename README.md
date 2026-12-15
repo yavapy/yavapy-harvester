@@ -1,5 +1,7 @@
 # YavaPy harvester
 
+![CI](https://github.com/yavapy/yavapy-harvester/actions/workflows/ci.yaml/badge.svg)
+
 The harvest behind YavaPy, Yet Another Virtual Aggregator for PyPI. It finds
 the Agent Skills that live beside published Python command-line tools, and
 records them in a CSV file, beside an index of every recent PyPI project.
@@ -25,7 +27,7 @@ The harvester is not on PyPI. It runs with [uv](https://docs.astral.sh/uv/) from
 a checkout of this repository, beside a checkout of the data repository:
 
 ```bash
-git clone https://github.com/east-van-ai/yavapy-harvester ~/yavapy-harvester
+git clone https://github.com/yavapy/yavapy-harvester ~/yavapy-harvester
 ```
 
 ```bash

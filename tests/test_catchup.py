@@ -82,7 +82,7 @@ def test_limit_caps_the_lookups_and_the_mark_stops_at_the_last(tmp_path):
     """Three rows, two looked at, and the mark waits under the third."""
     indexed(tmp_path, stub("c", 90), stub("b", 80), stub("a", 70))
     marked(tmp_path, 60)
-    get, calls = counting({name: (0, *web(name)) for name in "abc"})
+    get, _calls = counting({name: (0, *web(name)) for name in "abc"})
     assert cli_catchup.catchup(tmp_path, get, limit=2, now=NOW) == (2, 0, 0, 80)
     assert data.read_marks(tmp_path) == {"catchup": 80}
     assert stored(tmp_path)["c"]["checked_at"] is None
@@ -105,7 +105,9 @@ def test_non_candidate_is_stamped_in_the_index_only(tmp_path):
     marked(tmp_path, 60)
     get, _ = counting({"web": (70, *web("web"))})
     cli_catchup.catchup(tmp_path, get, now=NOW)
-    assert stored(tmp_path)["web"] == stub("web", 70, checked_at=STAMP, released_at="2026-10-01T12:00:00+00:00")
+    assert stored(tmp_path)["web"] == stub(
+        "web", 70, checked_at=STAMP, released_at="2026-10-01T12:00:00+00:00"
+    )
     assert data.read_rows(tmp_path) == {}
 
 
@@ -121,7 +123,9 @@ def test_failed_lookup_saves_the_index_and_the_mark_then_raises(tmp_path):
             raise urllib.error.URLError("rate limited")
         return good(url, headers)
 
-    with pytest.raises(errors.RuntimeFailure, match=r"stopped at b after 1 projects; .* saved at 70"):
+    with pytest.raises(
+        errors.RuntimeFailure, match=r"stopped at b after 1 projects; .* saved at 70"
+    ):
         cli_catchup.catchup(tmp_path, get, now=NOW)
     assert stored(tmp_path)["a"]["checked_at"] == STAMP
     assert data.read_marks(tmp_path) == {"catchup": 70}

@@ -10,7 +10,9 @@ def read_index(get):
     try:
         return pypi.index(get)
     except urllib.error.URLError as failure:
-        raise errors.ReadinessError(f"could not read the PyPI index: {failure}") from failure
+        raise errors.ReadinessError(
+            f"could not read the PyPI index: {failure}"
+        ) from failure
 
 
 def removed(rows, name):
@@ -81,13 +83,20 @@ def look(get, name, serial, token, now):
             if paths is not None:
                 tag = ref
                 break
-    return released, doc["last_serial"], project | {
-        "serial": doc["last_serial"] if serial is None else serial,
-        "checked_at": now.isoformat(timespec="seconds"),
-        "repo_url": repo_url,
-        "tag": tag,
-        "skill_count": None if paths is None else len(paths),
-        "skill_path": min(paths, key=lambda path: (len(path), path)) if paths else None,
-        "topics": topics,
-        "license": spdx_id,
-    }
+    return (
+        released,
+        doc["last_serial"],
+        project
+        | {
+            "serial": doc["last_serial"] if serial is None else serial,
+            "checked_at": now.isoformat(timespec="seconds"),
+            "repo_url": repo_url,
+            "tag": tag,
+            "skill_count": None if paths is None else len(paths),
+            "skill_path": min(paths, key=lambda path: (len(path), path))
+            if paths
+            else None,
+            "topics": topics,
+            "license": spdx_id,
+        },
+    )
