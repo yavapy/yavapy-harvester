@@ -14,7 +14,7 @@ BODY = b"hello " * 100
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    """Answer gzip when asked, plain on /plain, and nothing on /hangup."""
+    """Answer gzip when asked, plain on /plain, nothing on /hangup, and errors on /refused and /broken."""
 
     def do_GET(self):
         """Serve BODY, gzipped only when the client asks and the path allows."""
@@ -23,6 +23,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self.path == "/missing":
             self.send_error(404)
+            return
+        if self.path == "/refused":
+            body = gzip.compress(b'{"message": "Repository access blocked"}')
+            self.send_response(403)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/broken":
+            self.send_error(500)
             return
         zipped = (
             "gzip" in self.headers.get("Accept-Encoding", "") and self.path != "/plain"
@@ -73,3 +84,17 @@ def test_dropped_connection_is_a_url_error(server):
     with pytest.raises(urllib.error.URLError) as caught:
         shared.get(f"{server}/hangup")
     assert isinstance(caught.value.reason, http.client.RemoteDisconnected)
+
+
+def test_an_error_carries_the_server_message(server):
+    """A JSON error body's message, gzipped here, joins the error's line."""
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        shared.get(f"{server}/refused")
+    assert str(caught.value) == "HTTP Error 403: Forbidden: Repository access blocked"
+
+
+def test_an_error_without_json_keeps_its_line(server):
+    """An HTML error page leaves the error's line as it was."""
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        shared.get(f"{server}/broken")
+    assert str(caught.value) == "HTTP Error 500: Internal Server Error"

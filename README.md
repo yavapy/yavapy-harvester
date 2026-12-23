@@ -31,7 +31,7 @@ git clone https://github.com/yavapy/yavapy-harvester ~/yavapy-harvester
 ```
 
 ```bash
-git clone https://github.com/east-van-ai/yavapy-data ~/yavapy-data
+git clone https://github.com/yavapy/yavapy-data ~/yavapy-data
 ```
 
 From `~/yavapy-harvester`:

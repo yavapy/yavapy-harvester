@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-23
+
+### Fixed
+
+- A GitHub error about one repository, such as an empty one, leaves the project
+  unchecked instead of stopping the run. A stopped run's error line carries GitHub's
+  message.
+- The documents link the data at github.com/yavapy/yavapy-data, not the archived copy
+  on github.com/east-van-ai.
+
 ## [0.1.3] - 2026-12-15
 
 ### Added

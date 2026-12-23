@@ -141,7 +141,7 @@ chore: update old-project, too old
 ## Files
 
 The CSV has one row per candidate, sorted by name. Its columns are listed in
-the data repository's README, at <https://github.com/east-van-ai/yavapy-data>.
+the data repository's README, at <https://github.com/yavapy/yavapy-data>.
 
 `index.csv` has one row per project above the floor, sorted by serial, newest
 first, with the CSV's columns.
@@ -157,7 +157,8 @@ first, with the CSV's columns.
 | 2 | an unknown command, an unknown option, or a bad value |
 
 Code 1 covers a bad command line, a missing directory, a removed row given to
-`update`, and a run that could not reach PyPI or GitHub.
+`update`, and a run that could not reach PyPI or GitHub. A GitHub error about one
+repository does not stop a run: the project is left unchecked.
 
 A grammar error prints the command's usage line. A run that stops partway
 names where it stopped. Its `index.csv`, and `catchup`'s mark, are saved, so the

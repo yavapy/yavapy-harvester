@@ -44,7 +44,7 @@ to search and to link, nothing more.
 ## Data model
 
 One table, one row per candidate. The columns are listed in the data
-repository's README, at <https://github.com/east-van-ai/yavapy-data>. That
+repository's README, at <https://github.com/yavapy/yavapy-data>. That
 README is the reference for the format, for the harvester, the search page,
 and anyone else who reads the file. What follows is the reasoning behind it.
 
@@ -162,6 +162,13 @@ next release, as every other change does. The tag is `v{version}` or the bare
 version. Tag names are not standard, so a project tagged any other way, or
 not at all, stays unchecked. Falling back to the default branch would mix the
 release with whatever came after it.
+
+A repository GitHub refuses stays unchecked too. An error about one
+repository, such as a 409 for an empty one or a 403 for one closed to the
+token, leaves the project its row with empty skill cells, and the run goes on.
+A project that stopped the run would stop the next one at the same place. A
+bad token, a rate limit, or a server error still stops the run, since it
+would refuse every project after it.
 
 Topics and the licence describe the repository when it was checked, not the
 release, because GitHub has no topics at a tag. One call answers both. The

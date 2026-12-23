@@ -1,7 +1,10 @@
 """Tests for one project's check, from fixture responses, and the fixtures the other tests share."""
 
 import json
+import urllib.error
 from datetime import UTC, datetime
+
+import pytest
 
 from yavapy_harvester import data, harvest
 
@@ -134,3 +137,58 @@ def test_misses_are_kept_and_non_candidates_are_not():
         "gitlab": ("https://gitlab.com/o/gitlab", None),
         "deadrepo": ("https://github.com/o/deadrepo", None),
     }
+
+
+def refusing(code, match, message="Forbidden", headers=None):
+    """Return a `get` serving candidate `t`, raising an HTTPError on URLs containing `match`."""
+    serve = fake_pypi(110, {"t": (105, *skill("t"))})
+
+    def get(url, request_headers=None):
+        """Serve a fixture body, or refuse."""
+        if match in url:
+            raise urllib.error.HTTPError(url, code, message, headers or {}, None)
+        return serve(url, request_headers)
+
+    return get
+
+
+def look(get):
+    """Return candidate `t`'s row, looked up through `get`."""
+    return harvest.check(get, "t", 105, None, NOW)
+
+
+def test_a_refused_tree_leaves_the_row_unchecked():
+    """An empty repository's 409 on the tree is recorded, not a stop."""
+    row = look(refusing(409, "/git/trees/", "Conflict"))
+    assert (row["repo_url"], row["tag"], row["skill_count"], row["skill_path"]) == (
+        "https://github.com/o/t",
+        None,
+        None,
+        None,
+    )
+
+
+def test_a_refused_repository_leaves_the_row_unchecked():
+    """A 403 with no rate-limit signal on every GitHub call leaves every GitHub cell empty."""
+    row = look(refusing(403, "api.github.com"))
+    assert row["repo_url"] == "https://github.com/o/t"
+    assert [row[key] for key in ("tag", "skill_count", "topics", "license")] == [
+        None
+    ] * 4
+
+
+@pytest.mark.parametrize(
+    ("code", "message", "headers"),
+    [
+        (401, "Unauthorized", None),
+        (429, "Too Many Requests", None),
+        (500, "Internal Server Error", None),
+        (403, "Forbidden", {"x-ratelimit-remaining": "0"}),
+        (403, "Forbidden", {"retry-after": "60"}),
+        (403, "Forbidden: You have exceeded a secondary rate limit", None),
+    ],
+)
+def test_a_run_wide_error_still_raises(code, message, headers):
+    """A bad token, a rate limit, or a server error stops the run."""
+    with pytest.raises(urllib.error.HTTPError):
+        look(refusing(code, "api.github.com", message, headers))

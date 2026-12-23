@@ -2,6 +2,7 @@
 
 import gzip
 import http.client
+import json
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -18,7 +19,8 @@ def get(url, headers=None):
 
     The request asks for gzip, and a gzipped answer comes back unpacked. Every
     other HTTP or network failure raises URLError or TimeoutError, a dropped
-    connection included, so the caller decides whether the run goes on.
+    connection included, so the caller decides whether the run goes on. An
+    HTTPError carries the server's JSON `message`, when there is one.
     """
     request = urllib.request.Request(
         url,
@@ -39,9 +41,24 @@ def get(url, headers=None):
     except urllib.error.HTTPError as failure:
         if failure.code == 404:
             return None
+        message = server_message(failure)
+        if message:
+            failure.msg = f"{failure.msg}: {message}"
         raise
     except (http.client.HTTPException, ConnectionError) as failure:
         raise urllib.error.URLError(failure) from failure
+
+
+def server_message(failure):
+    """Return the `message` of an HTTP error's JSON body, or None when it has none."""
+    try:
+        body = failure.read()
+        if failure.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        message = json.loads(body).get("message")
+    except OSError, ValueError, AttributeError:
+        return None
+    return message if isinstance(message, str) else None
 
 
 def require_directory(path):

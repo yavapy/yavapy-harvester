@@ -22,8 +22,8 @@ last 365 days. Its row records the version, the summary, the classifiers,
 the release date, when it was checked, and its repository on GitHub, GitLab,
 Codeberg, or Bitbucket. Only a GitHub repository is checked, at the tag of
 the released version, v{version} and then {version}, for how many SKILL.md
-files it holds and the path of one. No matching tag, or another host, leaves
-it unchecked.
+files it holds and the path of one. No matching tag, another host, or a
+repository GitHub refuses leaves it unchecked.
 
 A GitHub repository also gives its topics and licence, as they are now. PyPI
 gives the keywords.
